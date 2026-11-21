@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.config import Settings
+from app.models import TailoredResume
 from app.service import ApplicationService
 
 JD = """
@@ -31,20 +32,43 @@ async def test_analyze_and_generate_end_to_end(tmp_path: Path, master_text: str)
     status = await _wait(service, record.id)
     assert status == "analyzed"
     analyzed = service.get(record.id)
-    assert analyzed is not None and analyzed.score > 0
+    assert analyzed is not None
+    assert analyzed.score_status == "pending"
+    assert analyzed.score == 0
 
     service.start_generation(record.id)
     status = await _wait(service, record.id, {"generated", "error"})
     assert status == "generated"
     generated = service.get(record.id)
     assert generated is not None
+    assert generated.score > 0
+    assert generated.score_status in {"current", "provisional"}
     kinds = {artifact.kind for artifact in generated.artifacts}
     assert {"markdown", "html", "docx"} <= kinds
     payload = service.analysis_payload(record.id)
     assert "metadata" in payload
     assert payload["metadata"]["method"] == "deterministic"
+    assert payload["score"]["value"] == generated.score
+    assert "final generated resume" in payload["score"]["summary"]
+    assert "score.history" in payload
+    assert "profile_strength" in payload
+    assert payload["profile_strength"]["value"] > 0
+    assert "separate from the final resume match" in payload["profile_strength"]["summary"]
     ats_checks = payload["metadata"]["ats"]["checks"]
     assert any(check["name"] == "DOCX text extraction" for check in ats_checks)
+
+    updated_payload = await service.update_resume(
+        record.id, TailoredResume.model_validate(payload["resume"])
+    )
+    updated = service.get(record.id)
+    assert updated is not None
+    assert updated.score_status in {"current", "provisional"}
+    assert updated_payload["score"]["value"] == updated.score
+
+    service.artifacts.delete(record.id, "score.json")
+    migrated = service.analysis_payload(record.id)
+    assert "score" in migrated
+    assert service.get(record.id) is not None
 
 
 async def _wait(

@@ -732,15 +732,26 @@ function renderAnalysis(detail) {
   $("result-title").textContent = job.title || "Target role";
   $("result-summary").textContent = job.summary || "";
 
-  const report = analysis.score_report || {};
-  const suitability = report.candidate_suitability || {};
-  const score = Math.round(suitability.value ?? analysis.score.total);
+  const finalScore = detail.score || null;
+  const scoreStatus = finalScore?.status || "pending";
+  const hasScore = finalScore && ["current", "provisional", "legacy"].includes(scoreStatus);
+  const score = hasScore ? Math.round(finalScore.value) : 0;
   const ring = $("score-ring");
   const color = score >= 85 ? "#34d399" : score >= 70 ? "#60a5fa" : score >= 55 ? "#fbbf24" : "#f87171";
-  ring.style.background = `conic-gradient(${color} ${score}%, #1e293b ${score}%)`;
-  $("score-value").textContent = `${score}%`;
-  $("score-label").textContent = analysis.score_label;
-  $("score-label").style.color = color;
+  ring.style.background = hasScore
+    ? `conic-gradient(${color} ${score}%, #1e293b ${score}%)`
+    : "#1e293b";
+  $("score-value").textContent = hasScore ? `${score}%` : "—";
+  $("score-label").textContent = hasScore
+    ? scoreStatus === "provisional"
+      ? "Provisional match"
+      : scoreStatus === "legacy"
+        ? "Legacy match"
+        : "Final resume match"
+    : "Match pending";
+  $("score-label").style.color = hasScore ? color : "var(--muted)";
+  $("score-basis").textContent =
+    finalScore?.summary || detail.record?.score_summary || "Generate a resume to calculate the final match.";
 
   const chips = $("top-chips");
   clear(chips);
@@ -817,12 +828,11 @@ function renderBreakdown(analysis) {
   } else {
     const score = analysis.score;
     definitions = [
-      ["Must-have", { value: score.must_have, max: 55 }],
+      ["Must-have", { value: score.must_have, max: 50 }],
       ["Nice-to-have", { value: score.nice_to_have, max: 15 }],
       ["Role fit", { value: score.responsibilities, max: 15 }],
       ["Certs", { value: score.certifications, max: 5 }],
       ["Seniority", { value: score.seniority, max: 5 }],
-      ["Keywords", { value: score.keywords, max: 5 }],
     ];
   }
   definitions.forEach(([label, metric]) => {

@@ -14,6 +14,9 @@ def test_ui_exposes_notes_and_provenance_controls() -> None:
     assert "function renderProvenance" in script
     assert "keyword_sources" in script
     assert ".origin-badge" in styles
+    assert 'id="score-basis"' in html
+    assert '"score-basis"' in script
+    assert ".score-basis" in styles
 
 
 def test_ui_exposes_portal_and_extension_controls() -> None:

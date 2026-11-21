@@ -11,7 +11,13 @@ def utc_now() -> datetime:
 
 
 EvidenceOrigin = Literal[
-    "resume", "uploaded_resume", "portfolio", "additional_url", "user_note", "derived"
+    "resume",
+    "uploaded_resume",
+    "generated_resume",
+    "portfolio",
+    "additional_url",
+    "user_note",
+    "derived",
 ]
 
 
@@ -301,6 +307,50 @@ class ScoreReport(BaseModel):
     methodology: str = ""
 
 
+ScoreStatus = Literal["pending", "current", "provisional", "stale", "legacy"]
+
+
+class ScoreAuditItem(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    requirement: str
+    category: str
+    importance: str
+    status: str
+    evidence_class: str
+    weight: float = 1.0
+    credit: float = 0.0
+    points: float = 0.0
+    explanation: str = ""
+    evidence: list[Evidence] = Field(default_factory=list)
+
+
+class FinalScore(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    value: float = 0.0
+    status: ScoreStatus = "pending"
+    summary: str = ""
+    counts: dict[str, int] = Field(default_factory=dict)
+    analysis_version: str = ""
+    scorer_version: str = ""
+    resume_hash: str = ""
+    jd_hash: str = ""
+    scored_at: datetime = Field(default_factory=utc_now)
+    audit: list[ScoreAuditItem] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+
+
+class ProfileStrength(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    value: float = 0.0
+    summary: str = ""
+    counts: dict[str, int] = Field(default_factory=dict)
+    evidence_origins: dict[str, int] = Field(default_factory=dict)
+    warnings: list[str] = Field(default_factory=list)
+
+
 class KeywordSuggestion(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -490,6 +540,12 @@ class ApplicationRecord(BaseModel):
     stage: str = "done"
     message: str = ""
     score: float = 0
+    score_status: ScoreStatus = "pending"
+    score_summary: str = ""
+    score_version: str = ""
+    resume_hash: str = ""
+    jd_hash: str = ""
+    scored_at: datetime | None = None
     profile_hash: str = ""
     model: str = ""
     artifacts: list[ArtifactInfo] = Field(default_factory=list)

@@ -650,6 +650,14 @@ h3 {
   font-weight: 700;
 }
 
+.score-basis {
+  max-width: 240px;
+  margin-top: 5px;
+  color: var(--muted);
+  line-height: 1.35;
+  text-align: center;
+}
+
 .chip-row {
   display: flex;
   flex-wrap: wrap;

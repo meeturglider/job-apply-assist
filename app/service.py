@@ -33,6 +33,7 @@ from app.models import (
     CandidateProfile,
     ContactCandidate,
     EmailDraft,
+    FinalScore,
     JobDescription,
     PrefillFields,
     TailoredResume,
@@ -47,6 +48,8 @@ from app.rendering.docx import render_docx
 from app.rendering.html import resume_html
 from app.rendering.markdown import resume_markdown
 from app.rendering.pdf import RenderError, render_pdf
+from app.scoring.final_score import compute_final_score, hash_payload
+from app.scoring.profile_strength import compute_profile_strength
 from app.store import ApplicationStore, MemoryApplicationStore
 from app.tailoring.builder import build_resume
 from app.tailoring.selection import merge_experience_entries
@@ -411,8 +414,10 @@ class ApplicationService:
                 record,
                 status="analyzed",
                 stage="done",
-                message=f"{analysis.score_label}: {analysis.score.total}% match.",
-                score=analysis.score.total,
+                message="Analysis complete. Generate a resume to calculate the final match.",
+                score=0,
+                score_status="pending",
+                score_summary="Generate a resume to calculate the final match.",
                 company=job.company or record.company,
                 role=job.title or record.role,
                 profile_hash=ProfileService.hash(profile),
@@ -464,6 +469,57 @@ class ApplicationService:
         return attach_analysis_provenance(
             analysis.model_copy(update={"keyword_suggestions": suggestions}), profile
         )
+
+    def _read_jd_text(self, application_id: str) -> str:
+        try:
+            return self._read_text(application_id, "jd.md")
+        except FileNotFoundError:
+            return ""
+
+    def _legacy_score(self, application_id: str, jd_hash: str) -> FinalScore | None:
+        if not self._exists(application_id, "analysis.json"):
+            return None
+        analysis = AnalysisResult.model_validate_json(
+            self._read_text(application_id, "analysis.json")
+        )
+        record = self.get(application_id)
+        return FinalScore(
+            value=analysis.score.total,
+            status="legacy",
+            summary=("Legacy profile-based score; superseded by final generated resume scoring."),
+            analysis_version="legacy",
+            scorer_version="legacy",
+            jd_hash=jd_hash,
+            scored_at=record.created_at if record else datetime.now(UTC),
+            warnings=[
+                "Legacy score was not based on the final generated resume.",
+            ],
+        )
+
+    def _write_final_score(self, application_id: str, score: FinalScore) -> None:
+        history: list[dict[str, object]] = []
+        if self._exists(application_id, "score.history.json"):
+            history = json.loads(self._read_text(application_id, "score.history.json"))
+        previous: FinalScore | None = None
+        if self._exists(application_id, "score.json"):
+            previous = FinalScore.model_validate_json(self._read_text(application_id, "score.json"))
+        elif not history:
+            previous = self._legacy_score(application_id, score.jd_hash)
+        if previous and previous.status in {"current", "provisional", "legacy"}:
+            previous = previous.model_copy(
+                update={
+                    "status": "stale",
+                    "summary": "Superseded by a newer final resume score.",
+                }
+            )
+            history.append(previous.model_dump(mode="json"))
+        history.append(score.model_dump(mode="json"))
+        self._write(
+            application_id,
+            "score.history.json",
+            json.dumps(history[-50:], indent=2, ensure_ascii=False),
+        )
+        self._write(application_id, "score.json", score.model_dump_json(indent=2))
 
     async def _ingest(self, *, url: str, text: str) -> JobExtraction:
         if text.strip() and len(text.strip()) >= 100:
@@ -595,10 +651,12 @@ class ApplicationService:
                 status="analyzed",
                 stage="done",
                 message=(
-                    f"{analysis.score_label}: {analysis.score.total}% match. "
-                    f"Reanalyzed {len(decisions)} note(s): {accepted} accepted, {rejected} rejected."
+                    f"Reanalyzed {len(decisions)} note(s): {accepted} accepted, {rejected} rejected. "
+                    "Generate a resume to refresh the final match."
                 ),
-                score=analysis.score.total,
+                score=0,
+                score_status="pending",
+                score_summary="Resume analysis changed. Generate a resume to refresh the score.",
                 profile_hash=ProfileService.hash(noted_profile),
                 notes=decisions,
                 notes_validated_revision=record.notes_revision,
@@ -631,6 +689,8 @@ class ApplicationService:
             status="generating",
             stage="tailoring",
             message="Building a tailored resume...",
+            score_status="pending",
+            score_summary="Recalculating the final resume match...",
         )
         task = asyncio.create_task(self._generate(application_id))
         self._track(task)
@@ -650,9 +710,7 @@ class ApplicationService:
         if record is None:
             raise ValueError("Application not found.")
         job = JobDescription.model_validate_json(self._read_text(application_id, "job.json"))
-        analysis = AnalysisResult.model_validate_json(
-            self._read_text(application_id, "analysis.json")
-        )
+        self._read_text(application_id, "analysis.json")
         profile = self._read_profile(application_id)
         markdown = resume_markdown(resume)
         html = resume_html(resume)
@@ -660,6 +718,20 @@ class ApplicationService:
         self._write(application_id, "resume.md", markdown)
         self._write(application_id, "resume.html", html)
         self._write(application_id, "validation.json", validation.model_dump_json(indent=2))
+        resume_hash = hash_payload(resume.model_dump(mode="json"))
+        jd_hash = hash_payload(job.model_dump(mode="json"))
+        final_score = compute_final_score(
+            job=job,
+            resume=resume,
+            jd_text=self._read_jd_text(application_id),
+            resume_hash=resume_hash,
+            jd_hash=jd_hash,
+        )
+        self._write_final_score(application_id, final_score)
+        profile_strength = compute_profile_strength(profile)
+        self._write(
+            application_id, "profile_strength.json", profile_strength.model_dump_json(indent=2)
+        )
 
         artifacts: list[ArtifactInfo] = []
         artifacts.append(self._artifact(application_id, "markdown", "resume.md"))
@@ -716,7 +788,11 @@ class ApplicationService:
             "model": self.settings.ollama_model,
             "job_title": job.title,
             "company": job.company,
-            "score": analysis.score.total,
+            "score": final_score.value,
+            "score_status": final_score.status,
+            "score_summary": final_score.summary,
+            "score_version": final_score.scorer_version,
+            "profile_strength": profile_strength.value,
             "validation": validation.model_dump(mode="json"),
             "llm_attempts": llm_attempts,
             "ats": ats_report.model_dump(),
@@ -758,6 +834,13 @@ class ApplicationService:
             message=message,
             error=error or pdf_error,
             artifacts=artifacts,
+            score=final_score.value,
+            score_status=final_score.status,
+            score_summary=final_score.summary,
+            score_version=final_score.scorer_version,
+            resume_hash=resume_hash,
+            jd_hash=jd_hash,
+            scored_at=final_score.scored_at,
         )
 
     async def _generate(self, application_id: str) -> None:
@@ -816,6 +899,11 @@ class ApplicationService:
             if errors:
                 raise ValueError(errors[0])
             logger.info("resume_edits_applied", extra={"application_id": application_id})
+            self._update(
+                record,
+                score_status="pending",
+                score_summary="Recalculating the final resume match...",
+            )
             await self._render_resume(
                 application_id,
                 resume=resume,
@@ -877,16 +965,76 @@ class ApplicationService:
             disposition,
         )
 
+    def _ensure_final_score(self, application_id: str, record: ApplicationRecord) -> None:
+        if not self._exists(application_id, "profile_strength.json") and (
+            self._exists(application_id, "profile.noted.json")
+            or self._exists(application_id, "profile.json")
+        ):
+            strength = compute_profile_strength(self._read_profile(application_id))
+            self._write(
+                application_id,
+                "profile_strength.json",
+                strength.model_dump_json(indent=2),
+            )
+        if self._exists(application_id, "score.json"):
+            return
+        if not (
+            self._exists(application_id, "job.json") and self._exists(application_id, "resume.json")
+        ):
+            return
+        job = JobDescription.model_validate_json(self._read_text(application_id, "job.json"))
+        resume = TailoredResume.model_validate_json(self._read_text(application_id, "resume.json"))
+        resume_hash = hash_payload(resume.model_dump(mode="json"))
+        jd_hash = hash_payload(job.model_dump(mode="json"))
+        score = compute_final_score(
+            job=job,
+            resume=resume,
+            jd_text=self._read_jd_text(application_id),
+            resume_hash=resume_hash,
+            jd_hash=jd_hash,
+        )
+        self._write_final_score(application_id, score)
+        if self._exists(application_id, "metadata.json"):
+            metadata = json.loads(self._read_text(application_id, "metadata.json"))
+            metadata.update(
+                {
+                    "score": score.value,
+                    "score_status": score.status,
+                    "score_summary": score.summary,
+                    "score_version": score.scorer_version,
+                }
+            )
+            self._write(
+                application_id,
+                "metadata.json",
+                json.dumps(metadata, indent=2, ensure_ascii=False),
+            )
+        self._update(
+            record,
+            score=score.value,
+            score_status=score.status,
+            score_summary=score.summary,
+            score_version=score.scorer_version,
+            resume_hash=resume_hash,
+            jd_hash=jd_hash,
+            scored_at=score.scored_at,
+        )
+
     def analysis_payload(self, application_id: str) -> dict[str, object]:
         record = self.store.get(application_id)
         if record is None:
             raise FileNotFoundError("Application not found.")
+        self._ensure_final_score(application_id, record)
+        record = self.store.get(application_id) or record
         payload: dict[str, object] = {"record": record.model_dump(mode="json")}
         for name in (
             "job",
             "analysis",
+            "score",
+            "score.history",
             "profile",
             "profile.noted",
+            "profile_strength",
             "notes",
             "ats_report",
             "validation",

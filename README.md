@@ -136,13 +136,17 @@ files; only `data/accounts.db` persists.
 3. Normalize skills through the alias lexicon in `app/data/skills.yaml` and reject any model
    output that is not backed by a supplied candidate.
 4. Match requirements against resume bullets, projects, certifications, and portfolio
-   evidence.
-5. Score must-have/nice-to-have coverage, responsibilities, certifications, seniority,
-   and keyword coverage.
-6. Show matched, partial, and missing skills with supporting evidence.
-7. On request, build a tailored resume with a strict source-evidence prompt.
-8. Validate and sanitize the result, then render Markdown, HTML, DOCX, and PDF.
-9. Run ATS checks on the PDF (selectable text, page length, sections, tables, keyword
+   evidence for diagnostic review; the final score uses only generated-resume evidence.
+5. Score the final generated resume against must-have/nice-to-have coverage, responsibilities,
+   experience, education, and seniority. Keyword coverage stays diagnostic; certification weight
+   is redistributed when the JD asks for none, and incomplete extraction yields a provisional
+   score.
+6. Keep portfolio, extra URL, and GitHub evidence in a separate profile-strength report so it
+   cannot inflate the final match score.
+7. Show matched, partial, and missing skills with supporting evidence.
+8. On request, build a tailored resume with a strict source-evidence prompt.
+9. Validate and sanitize the result, then render Markdown, HTML, DOCX, and PDF.
+10. Run ATS checks on the PDF (selectable text, page length, sections, tables, keyword
    coverage) and store the report.
 
 ### Locked Resume Design
@@ -167,9 +171,15 @@ Save clears the local draft.
 
 ## Reviewing Evidence and Notes
 
-The UI shows a progress percentage while analysis and generation run. After analysis, the
-report separates suitability, evidence coverage, and keyword coverage so unrelated signals
-cannot inflate the score.
+The UI shows a progress percentage while analysis and generation run. The displayed match is
+calculated from the final generated resume, not from the collected source profile. `score.json`
+stores the score, audit entries, resume/JD hashes, and status; `score.history.json` preserves
+prior scores. The score is pending during analysis and generation, then becomes current or
+provisional. Editing the resume or JD invalidates it until the next generation or save. Existing
+applications migrate lazily the next time their report is opened.
+
+Portfolio, extra URL, and GitHub evidence is reported separately in `profile_strength.json` and
+never contributes to the final match score.
 
 Each matched skill can be expanded into its supporting source snippets and origins. The
 provenance panel summarizes which resume, portfolio, extra profile URL, or user note supplied
@@ -237,7 +247,9 @@ Included:
 - Local LLM + deterministic analysis and tailoring
 - Profile merge across resume, portfolio JSON, and JSON-LD
 - Per-account resume upload and per-analysis profile URLs
-- Match scoring with evidence and source provenance
+- Final-resume match scoring with audit history and source provenance
+- Separate profile-strength assessment for portfolio, extra URL, and GitHub evidence
+- Provisional scoring when JD extraction is incomplete
 - Evidence-grounded semantic profile-edit suggestions
 - Evidence notes with accepted/rejected decisions and revalidation gate
 - Analysis and generation progress percentage
@@ -267,7 +279,8 @@ app/
 ├── auth.py, artifacts.py
 ├── data/skills.yaml
 ├── jd/            # URL fetch, extraction, analysis, public contacts
-├── matching/      # evidence matching and scoring
+├── matching/      # evidence matching and diagnostic analysis
+├── scoring/       # final-resume scoring, audit history, profile strength
 ├── profile/       # resume parsing, portfolio fetch, merge, memory service
 ├── rendering/     # Markdown, HTML, DOCX, PDF, ATS checks
 ├── tailoring/     # selection, LLM build, validation, sanitization
