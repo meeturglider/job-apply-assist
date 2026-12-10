@@ -5,6 +5,7 @@ import base64
 import binascii
 import logging
 import secrets
+import shutil
 import time
 import uuid
 from collections import deque
@@ -47,7 +48,7 @@ from app.oauth import (
     issue_state,
 )
 from app.service import ApplicationService
-from app.workspaces import build_account_workspace
+from app.workspaces import account_data_dir, build_account_workspace
 
 WEB_DIR = Path(__file__).parent / "web"
 STATIC_DIR = WEB_DIR / "static"
@@ -102,6 +103,10 @@ def _validated_email(value: str) -> str:
     ):
         raise ValueError("Enter a valid email address.")
     return email
+
+
+class DeleteAccountRequest(BaseModel):
+    confirm_email: str = Field(min_length=3, max_length=320)
 
 
 class AccountRequest(BaseModel):
@@ -294,6 +299,9 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        problems = active_settings.portal_config_problems()
+        if problems:
+            raise RuntimeError("Unsafe portal configuration: " + " ".join(problems))
         logger.info(
             "service_started",
             extra={
@@ -522,8 +530,8 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             )
             linked = accounts.find_oauth_account(identity.provider, identity.subject)
             return linked or email_account
-        if not active_settings.allow_registration:
-            raise OAuthError("Registration is disabled for this workspace.")
+        if not active_settings.can_register(identity.email):
+            raise OAuthError("This workspace is invite-only. Ask the owner for an invite.")
         created = accounts.create_social(identity.email)
         if created is None:
             raise OAuthError("Could not create your workspace. Try another provider.")
@@ -617,6 +625,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         assert accounts is not None and sessions is not None
         if not active_settings.allow_registration:
             raise HTTPException(status_code=403, detail="Registration is disabled.")
+        if not active_settings.can_register(payload.email):
+            raise HTTPException(
+                status_code=403,
+                detail="This workspace is invite-only. Ask the owner for an invite.",
+            )
         account, recovery_code = accounts.create_with_recovery(payload.email, payload.password)
         if account is None:
             raise HTTPException(
@@ -698,6 +711,29 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         session = request.state.session
         if session is not None:
             sessions.delete(session.id)
+        clear_session_cookies(response, secure=active_settings.session_cookie_secure)
+        return {"ok": True}
+
+    @app.delete("/api/account")
+    async def delete_account(
+        payload: DeleteAccountRequest, request: Request, response: Response
+    ) -> dict[str, object]:
+        _require_portal()
+        assert accounts is not None and sessions is not None
+        session = request.state.session
+        if session is None:
+            raise HTTPException(status_code=401, detail="Sign in to continue.")
+        if AccountStore.normalize_email(payload.confirm_email) != session.email:
+            raise HTTPException(status_code=400, detail="Type your account email to confirm.")
+        workspace = workspaces.pop(session.user_id, None)
+        if workspace is not None:
+            await workspace.shutdown()
+        sessions.delete_for_user(session.user_id)
+        accounts.delete(session.user_id)
+        shutil.rmtree(
+            account_data_dir(active_settings.data_dir, session.user_id), ignore_errors=True
+        )
+        logger.info("account_deleted", extra={"account_id": session.user_id})
         clear_session_cookies(response, secure=active_settings.session_cookie_secure)
         return {"ok": True}
 

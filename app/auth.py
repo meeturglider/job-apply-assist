@@ -250,6 +250,12 @@ class AccountStore:
             )
         return cursor.rowcount > 0
 
+    def delete(self, account_id: str) -> bool:
+        with self._connect() as connection:
+            connection.execute("DELETE FROM oauth_identities WHERE account_id = ?", (account_id,))
+            cursor = connection.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
+        return cursor.rowcount > 0
+
     def set_recovery_code(self, account_id: str) -> str:
         recovery_code = self.generate_recovery_code()
         created_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())

@@ -2187,6 +2187,7 @@ async function applySession(data) {
   email.textContent = state.accountEmail;
   $("recovery-code-button").hidden = !state.accountEmail;
   $("logout-button").hidden = !state.accountEmail;
+  $("delete-account-button").hidden = !state.accountEmail;
   startNewSession();
   await consumeLandingInputs();
   if (state.needsRecoveryCode) {
@@ -2205,16 +2206,40 @@ async function applySession(data) {
   }
 }
 
-async function logout() {
+async function deleteAccount() {
+  const typed = window.prompt(
+    "This permanently deletes your account, resumes, applications and generated files. " +
+      "Type your account email to confirm.",
+  );
+  if (typed === null) {
+    return;
+  }
   try {
-    await api("/api/auth/logout", { method: "POST", body: "{}" });
-  } catch (_) {
-    state.csrf = "";
+    await api("/api/account", {
+      method: "DELETE",
+      body: JSON.stringify({ confirm_email: typed }),
+    });
+  } catch (error) {
+    showNotice(error.message, "error");
+    return;
+  }
+  await logout({ skipRequest: true });
+  showNotice("Your account and data were deleted.", "success");
+}
+
+async function logout({ skipRequest = false } = {}) {
+  if (!skipRequest) {
+    try {
+      await api("/api/auth/logout", { method: "POST", body: "{}" });
+    } catch (_) {
+      state.csrf = "";
+    }
   }
   state.csrf = "";
   state.accountEmail = "";
   state.needsRecoveryCode = false;
   $("recovery-code-button").hidden = true;
+  $("delete-account-button").hidden = true;
   state.currentId = null;
   state.detail = null;
   state.resumeDraft = null;
@@ -2311,7 +2336,8 @@ $("recovery-copy").addEventListener("click", async () => {
     $("recovery-copy").textContent = "Copy failed";
   }
 });
-$("logout-button").addEventListener("click", logout);
+$("logout-button").addEventListener("click", () => logout());
+$("delete-account-button").addEventListener("click", deleteAccount);
 $("new-session-button").addEventListener("click", () => {
   $("resume-dialog").close();
   startNewSession();

@@ -22,6 +22,8 @@ class Settings(BaseSettings):
     trust_proxy_headers: bool = False
     portal_mode: bool = False
     allow_registration: bool = True
+    # Comma-separated emails. When set, only these addresses can create new accounts.
+    invite_emails: str = ""
     session_ttl_minutes: int = Field(default=480, ge=5, le=10080)
     session_cookie_secure: bool = False
 
@@ -97,6 +99,31 @@ class Settings(BaseSettings):
         return [
             provider for provider in ("github", "linkedin") if all(self.oauth_credentials(provider))
         ]
+
+    @property
+    def invited_emails(self) -> frozenset[str]:
+        return frozenset(
+            entry.strip().casefold() for entry in self.invite_emails.split(",") if entry.strip()
+        )
+
+    def can_register(self, email: str) -> bool:
+        if not self.allow_registration:
+            return False
+        invited = self.invited_emails
+        return not invited or email.strip().casefold() in invited
+
+    def portal_config_problems(self) -> list[str]:
+        """Settings that are unsafe once portal mode is reachable through a proxy or tunnel."""
+        if not self.portal_mode or not self.trust_proxy_headers:
+            return []
+        problems: list[str] = []
+        if not self.session_cookie_secure:
+            problems.append("SESSION_COOKIE_SECURE must be true behind an HTTPS tunnel.")
+        if self.allow_registration and not self.invited_emails:
+            problems.append(
+                "Set INVITE_EMAILS or ALLOW_REGISTRATION=false so strangers cannot sign up."
+            )
+        return problems
 
     @property
     def jobs_ready(self) -> bool:

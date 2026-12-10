@@ -2,8 +2,16 @@ from __future__ import annotations
 
 import pytest
 
+from app.config import Settings
 from app.models import CandidateProfile
 from app.profile.master_resume import parse_master_resume_text
+
+
+@pytest.fixture(autouse=True)
+def _ignore_local_env_file(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep the developer's .env out of tests so results do not depend on local config."""
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+
 
 MASTER = """# Test Candidate
 ## Senior Platform Engineer

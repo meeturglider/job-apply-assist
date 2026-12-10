@@ -11,11 +11,12 @@ an unsupported claim, the sanitizer removes it or falls back to deterministic se
 Degree requirements and minimum-years requirements are evaluated against the education
 section and computed professional experience instead of being treated as missing skills.
 
-In optional portal mode, users sign in with their own account, upload a resume into a private
-session, keep a per-session application tracker, discover public recruiter contacts, draft an
-email, and prefill open application forms through a companion browser extension. Portal mode
-never submits forms, sends email from the server, scrapes LinkedIn behind a login, or persists
-resumes, jobs, notes, drafts, or tracker state.
+In optional portal mode, invited users sign in with their own account, upload a resume into a
+private workspace, keep an application tracker, discover public recruiter contacts, draft an
+email, and prefill open application forms through a companion browser extension. Each account's
+resumes, applications, notes and generated files are stored on the host under
+`data/users/<account_id>/` until the user deletes their account. Portal mode never submits forms,
+sends email from the server, or scrapes LinkedIn behind a login.
 
 ## Quick Start
 
@@ -63,6 +64,21 @@ This is a single shared password, not per-user identity. Anyone with the URL and
 can upload the shared resume, start jobs, and read history, so use dummy data for demos. For
 per-user sign-in, use portal mode below instead of `SHARED_PASSWORD`.
 
+### Hosting for invited users
+
+The supported setup is this Mac running the app and Ollama, published through a named
+Cloudflare Tunnel on your own hostname. Users can only reach it while the Mac is awake.
+
+1. In `.env`: `PORTAL_MODE=true`, `TRUST_PROXY_HEADERS=true`, `SESSION_COOKIE_SECURE=true`,
+   `INVITE_EMAILS=you@example.com,friend@example.com`, and keep `APP_HOST=127.0.0.1` so only
+   the tunnel can reach the app.
+2. Set the OAuth callback URLs at GitHub and LinkedIn to
+   `https://<your-hostname>/api/auth/oauth/<provider>/callback`.
+3. Create the tunnel (`cloudflared tunnel create job-assist`, then route your hostname to
+   `http://127.0.0.1:8765`) and run it as a service with `cloudflared service install`.
+4. Back up `data/` regularly; it holds every user's personal data. Stop the app or use
+   `sqlite3 <db> ".backup <file>"` so the databases are copied consistently.
+
 ### Private apply portal
 
 Set `PORTAL_MODE=true` and restart the server. Accounts, provider identities, and recovery-code
@@ -72,6 +88,16 @@ unsafe API calls. Signing in loads that account's durable application store, pro
 and generated artifacts, so a server restart does not lose work. Signing out or expiring the
 session only ends the login; the saved history remains and the UI asks whether to resume a
 prior application or start new.
+
+Access and deletion:
+
+- `INVITE_EMAILS` (comma-separated) limits new accounts, by password or OAuth, to those
+  addresses. Existing accounts keep working. `ALLOW_REGISTRATION=false` closes sign-up entirely.
+- **Delete account** in the header removes the account, its provider links, its sessions and
+  everything under `data/users/<account_id>/`, after the user types their email to confirm.
+  Deletion cannot be undone, and copies in backups you took earlier are not touched.
+- With `TRUST_PROXY_HEADERS=true` (behind a tunnel), the server refuses to start unless
+  `SESSION_COOKIE_SECURE=true` and sign-up is invite-only or closed.
 
 The portal UI adds:
 
@@ -121,7 +147,8 @@ and can add up to five public portfolio or LinkedIn URLs to the next analysis. U
 resumes are stored as `data/profile/resume.md`; **Use default** restores `MASTER_RESUME.md`.
 Additional URLs are fetched with the same SSRF controls as job URLs, are attached to that
 application record for reproducibility, and are never treated as persistent source defaults.
-Portal mode uses **Clear resume** instead and keeps the uploaded text only in memory.
+Portal mode uses **Clear resume** instead; the uploaded resume belongs to that account's
+workspace.
 
 ## CLI
 
@@ -136,8 +163,8 @@ job-assist analyze --text - --no-generate < job-description.txt
 In local mode, generated artifacts are written to `data/applications/<application-id>/` and
 indexed in `data/applications.db`. These contain personal data and are gitignored. On POSIX
 systems the app restricts the data directories to the current user and the database to
-owner-only access. Portal mode writes no application database, profile directory, or artifact
-files; only `data/accounts.db` persists.
+owner-only access. Portal mode keeps sign-in data in `data/accounts.db` and gives each account
+its own application database, profile directory and artifacts under `data/users/<account_id>/`.
 
 ## How It Works
 
@@ -234,6 +261,7 @@ See `.env.example`. Key settings:
 | `TRUST_PROXY_HEADERS` | `false` | Uses `CF-Connecting-IP`/`X-Forwarded-For` for rate-limit buckets. |
 | `PORTAL_MODE` | `false` | Enables per-user sessions with durable per-account candidate data. |
 | `ALLOW_REGISTRATION` | `true` | Allows new portal accounts. |
+| `INVITE_EMAILS` | empty | Comma-separated emails allowed to create accounts; empty allows anyone when registration is on. |
 | `SESSION_TTL_MINUTES` | `480` | Lifetime of a portal session. |
 | `SESSION_COOKIE_SECURE` | `false` | Marks session cookies `Secure`; enable for HTTPS tunnel URLs. |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | empty | Enables GitHub OAuth when both are set. |
