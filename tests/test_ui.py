@@ -156,7 +156,7 @@ def test_landing_page_explains_candidate_benefits() -> None:
     assert "function rememberProviderSession" in script
     assert "function readPendingProvider" in script
     assert "function persistLandingDraft" in script
-    assert "function readProviderSession" in script
+    assert "function unavailableProviderMessage" in script
     assert "state.oauthProviders = Array.isArray(config.oauth_providers)" in script
     assert "/api/auth/oauth/${provider}/start" in script
     assert "function setLandingChrome" in script

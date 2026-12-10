@@ -264,9 +264,12 @@ function updateProfileStatus(profile) {
   ps.textContent = profile.uploaded_resume
     ? "Uploaded resume active"
     : profile.master_resume_exists
-      ? "Profile source ready"
+      ? "Master resume active"
       : "Awaiting resume upload";
   ps.className = `pill ${state.profileReady ? "" : "warning"}`;
+  const hasMaster = Boolean(profile.default_resume_exists);
+  $("reset-resume").hidden = !hasMaster;
+  $("clear-resume").hidden = hasMaster || !state.portalMode;
 }
 
 async function refreshHealth() {
@@ -358,12 +361,12 @@ async function uploadResume() {
 async function resetResume() {
   const button = $("reset-resume");
   button.disabled = true;
-  button.textContent = "Resetting...";
+  button.textContent = "Switching...";
   try {
     const profile = await api("/api/profile/resume/reset", { method: "POST", body: "{}" });
     $("resume-file").value = "";
     showNotice(
-      `Default resume restored: ${profile.experience_count} roles, ${profile.skill_count} skills.`,
+      `Master resume active: ${profile.experience_count} roles, ${profile.skill_count} skills.`,
       "success",
     );
     await refreshHealth();
@@ -371,7 +374,7 @@ async function resetResume() {
     showNotice(error.message, "error");
   } finally {
     button.disabled = false;
-    button.textContent = "Use default";
+    button.textContent = "Use master resume";
   }
 }
 
@@ -1773,20 +1776,6 @@ function rememberProviderSession(provider) {
   }
 }
 
-function readProviderSession() {
-  for (const storage of [sessionStorage, localStorage]) {
-    try {
-      const raw = storage.getItem(PROVIDER_SESSION_KEY);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      if (parsed && OAUTH_PROVIDER_LABELS[parsed.provider]) return parsed;
-    } catch (_) {
-      continue;
-    }
-  }
-  return null;
-}
-
 function readPendingProvider() {
   try {
     const raw = sessionStorage.getItem(PROVIDER_PENDING_KEY);
@@ -1809,6 +1798,14 @@ async function persistLandingDraft() {
   sessionStorage.setItem(LANDING_DRAFT_KEY, JSON.stringify(draft));
 }
 
+function unavailableProviderMessage(label) {
+  const others = state.oauthProviders.map((name) => OAUTH_PROVIDER_LABELS[name]).filter(Boolean);
+  const fallback = others.length
+    ? `Continue with ${others.join(" or ")} instead.`
+    : "No sign-in provider is set up yet; ask the workspace owner.";
+  return `${label} sign-in isn't set up on this server yet. ${fallback}`;
+}
+
 async function connectProvider(provider) {
   const label = OAUTH_PROVIDER_LABELS[provider];
   if (!label || !stageLandingInputs()) return;
@@ -1826,12 +1823,7 @@ async function connectProvider(provider) {
     setLandingStageNote("Your resume could not be saved for sign-in. Please retry after sign-in.");
   }
   if (!state.oauthProviders.includes(provider)) {
-    const cached = readProviderSession();
-    if (cached && cached.provider === provider) {
-      setProviderNote(`${label} is not configured here. Reconnect with another provider.`);
-      return;
-    }
-    setProviderNote(`${label} sign-in is not configured yet. Use GitHub or LinkedIn.`);
+    setProviderNote(unavailableProviderMessage(label));
     return;
   }
   rememberProviderSession(provider);

@@ -285,7 +285,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     def _account_workspace(account: Account) -> ApplicationService:
         workspace = workspaces.get(account.id)
         if workspace is None:
-            workspace = build_account_workspace(active_settings, account.id)
+            workspace = build_account_workspace(
+                active_settings,
+                account.id,
+                use_master_resume=active_settings.owns_master_resume(account.email),
+            )
             workspaces[account.id] = workspace
         return workspace
 
@@ -542,7 +546,8 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     async def oauth_start(provider: str, request: Request) -> RedirectResponse:
         _require_portal()
         if provider not in enabled_providers(active_settings):
-            raise HTTPException(status_code=404, detail="That provider is not configured.")
+            message = "That sign-in provider is not set up on this server yet."
+            return RedirectResponse(f"/?{urlencode({'oauth_error': message})}", status_code=303)
         redirect_uri = str(request.url_for("oauth_callback", provider=provider))
         state = issue_state(app.state.oauth_states, provider)
         target = authorization_url(
@@ -885,7 +890,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     async def resume_reset(request: Request) -> dict[str, object]:
         workspace = _workspace(request)
         workspace.profiles.reset_resume()
-        if portal_mode:
+        if portal_mode and not workspace.settings.master_resume_path.exists():
             return {
                 "identity": {},
                 "experience_count": 0,

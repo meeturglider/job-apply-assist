@@ -72,7 +72,7 @@ Cloudflare Tunnel on your own hostname. Users can only reach it while the Mac is
 1. In `.env`: `PORTAL_MODE=true`, `TRUST_PROXY_HEADERS=true`, `SESSION_COOKIE_SECURE=true`,
    `INVITE_EMAILS=you@example.com,friend@example.com`, and keep `APP_HOST=127.0.0.1` so only
    the tunnel can reach the app.
-2. Set the OAuth callback URLs at GitHub and LinkedIn to
+2. Set the OAuth callback URLs at each provider you enable (GitHub, LinkedIn, Google, Microsoft) to
    `https://<your-hostname>/api/auth/oauth/<provider>/callback`.
 3. Create the tunnel (`cloudflared tunnel create job-assist`, then route your hostname to
    `http://127.0.0.1:8765`) and run it as a service with `cloudflared service install`.
@@ -117,9 +117,11 @@ Resumes render on A4 with compact single-column spacing, organized section headi
 break rules that keep titles with their following content.
 
 The front screen offers **Sign up or log in** with Google, LinkedIn, GitHub or Microsoft. There is no
-email/password tile. GitHub and LinkedIn sign in with real OAuth when their client ID and secret are
-configured; Google and Microsoft remain visual placeholders until credentials are added. Provider
-clicks read a cached provider session from browser storage and navigate to `/api/auth/oauth/<provider>/start`.
+email/password tile. Each provider signs in with real OAuth once its client ID and secret are
+configured: clicking it navigates to `/api/auth/oauth/<provider>/start`, which redirects to that
+provider's login page. A provider without credentials shows a note naming the providers that are
+set up. Microsoft accepts personal accounts only, because work/school tenants can assert
+unverified emails.
 OAuth callbacks require a verified provider email, create or link the matching portal account,
 then set the same session cookies used by the rest of the workspace.
 
@@ -144,11 +146,12 @@ the repository root so relative paths resolve correctly.
 
 The local-mode UI can temporarily replace that source with an uploaded Markdown/text resume
 and can add up to five public portfolio or LinkedIn URLs to the next analysis. Uploaded
-resumes are stored as `data/profile/resume.md`; **Use default** restores `MASTER_RESUME.md`.
+resumes are stored as `data/profile/resume.md`; **Use master resume** restores `MASTER_RESUME.md`.
 Additional URLs are fetched with the same SSRF controls as job URLs, are attached to that
 application record for reproducibility, and are never treated as persistent source defaults.
 Portal mode uses **Clear resume** instead; the uploaded resume belongs to that account's
-workspace.
+workspace. The account whose email matches `MASTER_RESUME_OWNER` keeps **Use master resume**
+and starts from `MASTER_RESUME.md` until it uploads a resume.
 
 ## CLI
 
@@ -255,6 +258,7 @@ See `.env.example`. Key settings:
 | `NLP_CANDIDATE_LIMIT` | `80` | Maximum candidates passed to the review model. |
 | `NLP_THRESHOLD` | `0.4` | GLiNER entity confidence threshold. |
 | `MASTER_RESUME_PATH` | `MASTER_RESUME.md` | Canonical resume source. |
+| `MASTER_RESUME_OWNER` | empty | Portal mode: the one account email that gets `MASTER_RESUME_PATH` as its default resume and the **Use master resume** button. Other accounts never see it. |
 | `LOG_LEVEL` | `INFO` | Application log level. |
 | `SHARED_PASSWORD` | empty | Enables Basic auth when set; any username works. |
 | `RATE_LIMIT_PER_MINUTE` | `30` | Caps POST API requests per client per minute; `0` disables. |
@@ -266,6 +270,8 @@ See `.env.example`. Key settings:
 | `SESSION_COOKIE_SECURE` | `false` | Marks session cookies `Secure`; enable for HTTPS tunnel URLs. |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | empty | Enables GitHub OAuth when both are set. |
 | `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | empty | Enables LinkedIn OAuth when both are set. |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | empty | Enables Google OAuth when both are set. |
+| `MICROSOFT_CLIENT_ID` / `MICROSOFT_CLIENT_SECRET` | empty | Enables Microsoft OAuth (personal accounts only) when both are set. |
 | `JOBS_PROVIDER` | `adzuna` | `adzuna` for multi-board search or `pipefetch` for LinkedIn-only search. |
 | `JOBS_APP_ID` | empty | Adzuna application ID; required with `JOBS_PROVIDER=adzuna`. |
 | `JOBS_API_KEY` | empty | Server-side API key; required for either jobs provider. |

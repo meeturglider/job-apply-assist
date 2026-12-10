@@ -132,6 +132,7 @@ class ProfileService:
             "master_resume_exists": active.exists(),
             "master_resume_modified": active.stat().st_mtime if active.exists() else None,
             "default_master_resume": str(default),
+            "default_resume_exists": default.exists(),
             "uploaded_resume": self.uploaded_resume_path.exists(),
             "portfolio_base_url": self.settings.portfolio_base_url,
             "portfolio_cached": cached is not None,

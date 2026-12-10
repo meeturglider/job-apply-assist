@@ -12,7 +12,7 @@ from app.config import Settings
 
 OAUTH_STATE_COOKIE = "jobassist_oauth_state"
 STATE_TTL_SECONDS = 600
-SUPPORTED_PROVIDERS = ("github", "linkedin")
+SUPPORTED_PROVIDERS = ("github", "linkedin", "google", "microsoft")
 
 _GITHUB_AUTHORIZE_URL = "https://github.com/login/oauth/authorize"
 _GITHUB_TOKEN_URL = "https://github.com/login/oauth/access_token"
@@ -21,6 +21,40 @@ _GITHUB_EMAILS_URL = "https://api.github.com/user/emails"
 _LINKEDIN_AUTHORIZE_URL = "https://www.linkedin.com/oauth/v2/authorization"
 _LINKEDIN_TOKEN_URL = "https://www.linkedin.com/oauth/v2/accessToken"
 _LINKEDIN_USERINFO_URL = "https://api.linkedin.com/v2/userinfo"
+
+
+@dataclass(frozen=True)
+class _OidcProvider:
+    label: str
+    authorize_url: str
+    token_url: str
+    userinfo_url: str
+    # Microsoft's userinfo has no email_verified claim. Only the personal-account
+    # ("consumers") tenant is used, where the email is the verified sign-in name.
+    trusts_email_without_claim: bool = False
+
+
+# Microsoft is limited to personal accounts: work/school tenants let admins set arbitrary,
+# unverified emails, which could take over an existing account linked by email.
+_MICROSOFT_BASE = "https://login.microsoftonline.com/consumers/oauth2/v2.0"
+_OIDC_PROVIDERS = {
+    "linkedin": _OidcProvider(
+        "LinkedIn", _LINKEDIN_AUTHORIZE_URL, _LINKEDIN_TOKEN_URL, _LINKEDIN_USERINFO_URL
+    ),
+    "google": _OidcProvider(
+        "Google",
+        "https://accounts.google.com/o/oauth2/v2/auth",
+        "https://oauth2.googleapis.com/token",
+        "https://openidconnect.googleapis.com/v1/userinfo",
+    ),
+    "microsoft": _OidcProvider(
+        "Microsoft",
+        f"{_MICROSOFT_BASE}/authorize",
+        f"{_MICROSOFT_BASE}/token",
+        "https://graph.microsoft.com/oidc/userinfo",
+        trusts_email_without_claim=True,
+    ),
+}
 
 
 class OAuthError(Exception):
@@ -72,7 +106,8 @@ def authorization_url(
             "allow_signup": "true" if allow_signup else "false",
         }
         return f"{_GITHUB_AUTHORIZE_URL}?{urlencode(params)}"
-    if provider == "linkedin":
+    oidc = _OIDC_PROVIDERS.get(provider)
+    if oidc is not None:
         params = {
             "response_type": "code",
             "client_id": client_id,
@@ -80,7 +115,7 @@ def authorization_url(
             "state": state,
             "scope": "openid profile email",
         }
-        return f"{_LINKEDIN_AUTHORIZE_URL}?{urlencode(params)}"
+        return f"{oidc.authorize_url}?{urlencode(params)}"
     raise OAuthError("Unsupported OAuth provider.")
 
 
@@ -129,12 +164,13 @@ async def _exchange_code(
                 "redirect_uri": redirect_uri,
             },
         )
-    elif provider == "linkedin":
+    elif provider in _OIDC_PROVIDERS:
+        oidc = _OIDC_PROVIDERS[provider]
         payload = await _json_request(
             client,
             "POST",
-            _LINKEDIN_TOKEN_URL,
-            error_label="LinkedIn token exchange",
+            oidc.token_url,
+            error_label=f"{oidc.label} token exchange",
             data={
                 "grant_type": "authorization_code",
                 "code": code,
@@ -193,7 +229,10 @@ async def _github_identity(client: httpx.AsyncClient, access_token: str) -> OAut
     )
 
 
-async def _linkedin_identity(client: httpx.AsyncClient, access_token: str) -> OAuthIdentity:
+async def _oidc_identity(
+    client: httpx.AsyncClient, provider: str, access_token: str
+) -> OAuthIdentity:
+    oidc = _OIDC_PROVIDERS[provider]
     headers = {
         "Authorization": f"Bearer {access_token}",
         "Accept": "application/json",
@@ -201,18 +240,21 @@ async def _linkedin_identity(client: httpx.AsyncClient, access_token: str) -> OA
     profile = await _json_request(
         client,
         "GET",
-        _LINKEDIN_USERINFO_URL,
-        error_label="LinkedIn profile",
+        oidc.userinfo_url,
+        error_label=f"{oidc.label} profile",
         headers=headers,
     )
     subject = str(profile.get("sub") or "")
     email = str(profile.get("email") or "")
     verified_value = profile.get("email_verified")
-    verified = verified_value is True or str(verified_value).casefold() == "true"
+    if verified_value is None and oidc.trusts_email_without_claim:
+        verified = True
+    else:
+        verified = verified_value is True or str(verified_value).casefold() == "true"
     if not subject:
-        raise OAuthError("LinkedIn did not return a stable account identifier.")
+        raise OAuthError(f"{oidc.label} did not return a stable account identifier.")
     if not email or not verified:
-        raise OAuthError("Your LinkedIn account needs a verified email address.")
+        raise OAuthError(f"Your {oidc.label} account needs a verified email address.")
     name = str(
         profile.get("name")
         or " ".join(
@@ -223,7 +265,7 @@ async def _linkedin_identity(client: httpx.AsyncClient, access_token: str) -> OA
         or ""
     )
     return OAuthIdentity(
-        provider="linkedin",
+        provider=provider,
         subject=subject,
         email=email,
         email_verified=True,
@@ -245,7 +287,7 @@ async def fetch_identity(
         if provider == "github":
             identity = await _github_identity(client, access_token)
         else:
-            identity = await _linkedin_identity(client, access_token)
+            identity = await _oidc_identity(client, provider, access_token)
     if not identity.email_verified:
         raise OAuthError("A verified email is required to continue.")
     return identity

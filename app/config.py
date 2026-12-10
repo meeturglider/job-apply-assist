@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     github_client_secret: str = ""
     linkedin_client_id: str = ""
     linkedin_client_secret: str = ""
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    microsoft_client_id: str = ""
+    microsoft_client_secret: str = ""
 
     jobs_provider: str = "adzuna"
     jobs_api_url: str = "https://pipefetch.com/v1/linkedin/jobs"
@@ -58,6 +62,9 @@ class Settings(BaseSettings):
     nlp_threshold: float = Field(default=0.4, ge=0, le=1)
 
     master_resume_path: Path = Path("MASTER_RESUME.md")
+    # Portal mode only: the account email that may use MASTER_RESUME_PATH as its default resume.
+    # Empty means no portal account sees the master resume.
+    master_resume_owner: str = ""
     portfolio_enabled: bool = True
     portfolio_base_url: str = "https://hari.is-a.dev"
     portfolio_cache_seconds: int = 3600
@@ -92,12 +99,18 @@ class Settings(BaseSettings):
             return self.github_client_id.strip(), self.github_client_secret.strip()
         if provider == "linkedin":
             return self.linkedin_client_id.strip(), self.linkedin_client_secret.strip()
+        if provider == "google":
+            return self.google_client_id.strip(), self.google_client_secret.strip()
+        if provider == "microsoft":
+            return self.microsoft_client_id.strip(), self.microsoft_client_secret.strip()
         return "", ""
 
     @property
     def enabled_oauth_providers(self) -> list[str]:
         return [
-            provider for provider in ("github", "linkedin") if all(self.oauth_credentials(provider))
+            provider
+            for provider in ("github", "linkedin", "google", "microsoft")
+            if all(self.oauth_credentials(provider))
         ]
 
     @property
@@ -105,6 +118,10 @@ class Settings(BaseSettings):
         return frozenset(
             entry.strip().casefold() for entry in self.invite_emails.split(",") if entry.strip()
         )
+
+    def owns_master_resume(self, email: str) -> bool:
+        owner = self.master_resume_owner.strip().casefold()
+        return bool(owner) and email.strip().casefold() == owner
 
     def can_register(self, email: str) -> bool:
         if not self.allow_registration:

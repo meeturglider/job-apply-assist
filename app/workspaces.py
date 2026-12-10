@@ -18,13 +18,17 @@ def account_data_dir(data_dir: Path, account_id: str) -> Path:
     return data_dir / "users" / account_id
 
 
-def build_account_workspace(settings: Settings, account_id: str) -> ApplicationService:
+def build_account_workspace(
+    settings: Settings, account_id: str, use_master_resume: bool = False
+) -> ApplicationService:
     data_dir = account_data_dir(settings.data_dir, account_id)
+    default_resume = (
+        settings.master_resume_path
+        if use_master_resume
+        else data_dir / "profile" / "default_resume.md"
+    )
     workspace_settings = settings.model_copy(
-        update={
-            "data_dir": data_dir,
-            "master_resume_path": data_dir / "profile" / "default_resume.md",
-        }
+        update={"data_dir": data_dir, "master_resume_path": default_resume}
     )
     workspace_settings.ensure_dirs()
     workspace = ApplicationService(

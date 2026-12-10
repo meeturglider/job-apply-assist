@@ -515,3 +515,40 @@ def test_portal_manual_draft_details_and_artifact_preservation(
         assert final["metadata"]["job_title"] == "New Role"
         assert final["metadata"]["method"] == "details-update"
         assert final["resume_markdown"] == manual_markdown
+
+
+def test_portal_master_resume_is_only_for_owner(tmp_path: Path, master_text: str) -> None:
+    app = create_app(
+        _portal_settings(tmp_path, master_text, master_resume_owner="Owner@Example.com")
+    )
+    with TestClient(app) as owner, TestClient(app) as guest:
+        owner_headers = _register(owner, "owner@example.com")
+        guest_headers = _register(guest, "guest@example.com")
+
+        owner_status = owner.get("/api/profile/status").json()
+        assert owner_status["default_resume_exists"] is True
+        assert owner_status["master_resume_exists"] is True
+        assert owner_status["uploaded_resume"] is False
+
+        guest_status = guest.get("/api/profile/status").json()
+        assert guest_status["default_resume_exists"] is False
+        assert guest_status["master_resume_exists"] is False
+
+        uploaded = owner.post(
+            "/api/profile/resume",
+            json={"text": master_text, "filename": "other.md"},
+            headers=owner_headers,
+        )
+        assert uploaded.status_code == 200
+        assert uploaded.json()["status"]["uploaded_resume"] is True
+
+        restored = owner.post("/api/profile/resume/reset", json={}, headers=owner_headers)
+        assert restored.status_code == 200
+        body = restored.json()
+        assert body["experience_count"] > 0
+        assert body["status"]["uploaded_resume"] is False
+        assert body["status"]["master_resume_exists"] is True
+
+        cleared = guest.post("/api/profile/resume/reset", json={}, headers=guest_headers)
+        assert cleared.status_code == 200
+        assert cleared.json()["experience_count"] == 0
