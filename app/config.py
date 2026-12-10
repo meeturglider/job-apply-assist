@@ -25,6 +25,19 @@ class Settings(BaseSettings):
     session_ttl_minutes: int = Field(default=480, ge=5, le=10080)
     session_cookie_secure: bool = False
 
+    github_client_id: str = ""
+    github_client_secret: str = ""
+    linkedin_client_id: str = ""
+    linkedin_client_secret: str = ""
+
+    jobs_provider: str = "adzuna"
+    jobs_api_url: str = "https://pipefetch.com/v1/linkedin/jobs"
+    jobs_app_id: str = ""
+    jobs_api_key: str = ""
+    jobs_country: str = "us"
+    jobs_cache_minutes: int = Field(default=15, ge=0, le=240)
+    jobs_max_results: int = Field(default=12, ge=1, le=25)
+
     llm_provider: str = "ollama"
     ollama_base_url: str = "http://localhost:11434"
     ollama_model: str = "qwen3:8b"
@@ -71,6 +84,28 @@ class Settings(BaseSettings):
     @property
     def accounts_path(self) -> Path:
         return self.data_dir / "accounts.db"
+
+    def oauth_credentials(self, provider: str) -> tuple[str, str]:
+        if provider == "github":
+            return self.github_client_id.strip(), self.github_client_secret.strip()
+        if provider == "linkedin":
+            return self.linkedin_client_id.strip(), self.linkedin_client_secret.strip()
+        return "", ""
+
+    @property
+    def enabled_oauth_providers(self) -> list[str]:
+        return [
+            provider for provider in ("github", "linkedin") if all(self.oauth_credentials(provider))
+        ]
+
+    @property
+    def jobs_ready(self) -> bool:
+        provider = self.jobs_provider.strip().casefold()
+        if provider == "adzuna":
+            return bool(self.jobs_app_id.strip() and self.jobs_api_key.strip())
+        if provider == "pipefetch":
+            return bool(self.jobs_api_key.strip())
+        return False
 
     @staticmethod
     def _secure_directory(path: Path) -> None:

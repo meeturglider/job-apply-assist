@@ -54,6 +54,7 @@ def _shared_settings(tmp_path: Path, master_text: str, **overrides: object) -> S
         "master_resume_path": master,
         "portfolio_base_url": "http://127.0.0.1:9",
         "data_dir": tmp_path / "data",
+        "portal_mode": False,
         "shared_password": "",
     }
     defaults.update(overrides)

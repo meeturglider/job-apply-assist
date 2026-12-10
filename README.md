@@ -65,8 +65,8 @@ per-user sign-in, use portal mode below instead of `SHARED_PASSWORD`.
 
 ### Private apply portal
 
-Set `PORTAL_MODE=true` and restart the server. Accounts are stored as email/password hashes
-and recovery-code hashes in `data/accounts.db`; candidate data is stored separately under
+Set `PORTAL_MODE=true` and restart the server. Accounts, provider identities, and recovery-code
+hashes are stored in `data/accounts.db`; candidate data is stored separately under
 `data/users/<account_id>/`. Session cookies identify the user and carry a CSRF token for all
 unsafe API calls. Signing in loads that account's durable application store, profile service,
 and generated artifacts, so a server restart does not lose work. Signing out or expiring the
@@ -90,10 +90,22 @@ The portal UI adds:
 Resumes render on A4 with compact single-column spacing, organized section headings, and page
 break rules that keep titles with their following content.
 
-The auth card switches between **Sign in**, **New user? Create account**, and **Forgot password?**
-(recovery code + new password). Invalid email addresses and short passwords are rejected in the
-browser with a specific message before a request is sent; API validation uses the same messages.
-When registration is disabled with `ALLOW_REGISTRATION=false`, the create-account option is hidden.
+The front screen offers **Sign up or log in** with Google, LinkedIn, GitHub or Microsoft. There is no
+email/password tile. GitHub and LinkedIn sign in with real OAuth when their client ID and secret are
+configured; Google and Microsoft remain visual placeholders until credentials are added. Provider
+clicks read a cached provider session from browser storage and navigate to `/api/auth/oauth/<provider>/start`.
+OAuth callbacks require a verified provider email, create or link the matching portal account,
+then set the same session cookies used by the rest of the workspace.
+
+After signing in, the workspace can show a **Fresh jobs** panel with roles posted in the last 7
+days. With `JOBS_PROVIDER=adzuna`, it searches a multi-board aggregator with `JOBS_APP_ID` and
+`JOBS_API_KEY`; with `JOBS_PROVIDER=pipefetch`, it uses the LinkedIn-only endpoint. Credentials stay
+in the deployment environment and are never requested from users. Results are cached per search,
+deduplicated, filtered by posting date, and show only company/location/salary/type/category details
+provided by the source. Evidence-fit percentages come from `/api/jobs/score`, which fetches the full
+posting when possible, falls back to the source snippet when a site blocks fetching, checks it against
+the active resume, and returns the supporting score report without creating an analysis record.
+LinkedIn OAuth identifies the user; it does not grant access to LinkedIn job search data.
 
 Load `extension/` as an unpacked Chrome extension.
  After clicking **Fill open application**
@@ -224,6 +236,15 @@ See `.env.example`. Key settings:
 | `ALLOW_REGISTRATION` | `true` | Allows new portal accounts. |
 | `SESSION_TTL_MINUTES` | `480` | Lifetime of a portal session. |
 | `SESSION_COOKIE_SECURE` | `false` | Marks session cookies `Secure`; enable for HTTPS tunnel URLs. |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | empty | Enables GitHub OAuth when both are set. |
+| `LINKEDIN_CLIENT_ID` / `LINKEDIN_CLIENT_SECRET` | empty | Enables LinkedIn OAuth when both are set. |
+| `JOBS_PROVIDER` | `adzuna` | `adzuna` for multi-board search or `pipefetch` for LinkedIn-only search. |
+| `JOBS_APP_ID` | empty | Adzuna application ID; required with `JOBS_PROVIDER=adzuna`. |
+| `JOBS_API_KEY` | empty | Server-side API key; required for either jobs provider. |
+| `JOBS_COUNTRY` | `us` | Adzuna country code for job search, such as `us`, `gb`, or `in`. |
+| `JOBS_API_URL` | `https://pipefetch.com/v1/linkedin/jobs` | Pipefetch endpoint used only with `JOBS_PROVIDER=pipefetch`. |
+| `JOBS_CACHE_MINUTES` | `15` | Cache duration for repeated job searches. |
+| `JOBS_MAX_RESULTS` | `12` | Maximum recent jobs returned per search. |
 | `PORTFOLIO_BASE_URL` | `https://hari.is-a.dev` | Portfolio base URL. |
 | `DATA_DIR` | `data` | Database, cache, and generated artifacts. |
 

@@ -8,16 +8,30 @@ const state = {
   lastRestoredDraft: "",
   portalMode: false,
   allowRegistration: false,
-  authMode: "login",
+  oauthProviders: [],
+  jobsEnabled: false,
+  jobScores: {},
   profileReady: false,
   revalidating: false,
   csrf: "",
   accountEmail: "",
   needsRecoveryCode: false,
   sessionDialogSource: "history",
+  pendingLandingJobUrl: "",
+  pendingLandingResumeFile: null,
 };
 
 const $ = (id) => document.getElementById(id);
+
+const OAUTH_PROVIDER_LABELS = {
+  google: "Google",
+  linkedin: "LinkedIn",
+  github: "GitHub",
+  microsoft: "Microsoft",
+};
+const PROVIDER_SESSION_KEY = "job-assist:provider-session";
+const PROVIDER_PENDING_KEY = "job-assist:pending-provider";
+const LANDING_DRAFT_KEY = "job-assist:landing-draft";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -121,7 +135,7 @@ async function api(path, options = {}) {
   }
   const response = await fetch(path, { headers, ...options });
   if (response.status === 401 && state.portalMode && !path.startsWith("/api/auth/")) {
-    showAuthPanel("Sign in again to continue.");
+    showAuthPanel("Continue with your workspace to resume.", { expand: true });
   }
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
@@ -293,30 +307,40 @@ async function refreshProfile() {
   }
 }
 
+function validateResumeFile(file) {
+  if (!file) {
+    return { message: "Choose a Markdown or text resume first.", type: "warning" };
+  }
+  if (!/\.(md|markdown|txt)$/i.test(file.name) && !file.type.startsWith("text/")) {
+    return { message: "Only Markdown and text resumes are supported.", type: "error" };
+  }
+  if (file.size > 1_000_000) {
+    return { message: "The resume file must be 1 MB or smaller.", type: "error" };
+  }
+  return null;
+}
+
+async function uploadResumeText(file) {
+  const text = await file.text();
+  return api("/api/profile/resume", {
+    method: "POST",
+    body: JSON.stringify({ text, filename: file.name }),
+  });
+}
+
 async function uploadResume() {
   const input = $("resume-file");
   const file = input.files && input.files[0];
-  if (!file) {
-    showNotice("Choose a Markdown or text resume first.", "warning");
-    return;
-  }
-  if (!/\.(md|markdown|txt)$/i.test(file.name) && !file.type.startsWith("text/")) {
-    showNotice("Only Markdown and text resumes are supported.", "error");
-    return;
-  }
-  if (file.size > 1_000_000) {
-    showNotice("The resume file must be 1 MB or smaller.", "error");
+  const invalid = validateResumeFile(file);
+  if (invalid) {
+    showNotice(invalid.message, invalid.type);
     return;
   }
   const button = $("upload-resume");
   button.disabled = true;
   button.textContent = "Uploading...";
   try {
-    const text = await file.text();
-    const profile = await api("/api/profile/resume", {
-      method: "POST",
-      body: JSON.stringify({ text, filename: file.name }),
-    });
+    const profile = await uploadResumeText(file);
     showNotice(
       `Resume uploaded: ${profile.experience_count} roles, ${profile.skill_count} skills.`,
       "success",
@@ -1731,64 +1755,212 @@ async function clearResume() {
   }
 }
 
-function showAuthError(message = "") {
-  const error = $("auth-error");
-  error.hidden = !message;
-  error.textContent = message;
-}
-
-function setAuthMode(mode) {
-  state.authMode = ["login", "register", "recover"].includes(mode) ? mode : "login";
-  const register = state.authMode === "register";
-  const recover = state.authMode === "recover";
-  $("auth-title").textContent = register
-    ? "Create your private workspace"
-    : recover
-      ? "Reset your password"
-      : "Sign in to your private workspace";
-  $("auth-submit").textContent = register
-    ? "Create account"
-    : recover
-      ? "Reset password"
-      : "Sign in";
-  $("auth-password-label").textContent = recover ? "New password (8+ characters)" : "Password";
-  $("auth-password").autocomplete = register || recover ? "new-password" : "current-password";
-  $("auth-recovery-code-field").hidden = !recover;
-  $("auth-recovery-code").value = "";
-  $("auth-forgot").hidden = register || recover;
-  const toggle = $("auth-mode-toggle");
-  toggle.textContent = recover
-    ? "Back to sign in"
-    : register
-      ? "Already have an account? Sign in"
-      : "New user? Create account";
-  toggle.hidden = !recover && !register && !state.allowRegistration;
-  showAuthError();
-}
-
-function validateAuth(email, password) {
-  if (
-    !email ||
-    email.length < 3 ||
-    email.length > 320 ||
-    !email.includes("@") ||
-    email.startsWith("@") ||
-    email.endsWith("@") ||
-    /\s/.test(email)
-  ) {
-    return "Enter a valid email address.";
+function setProviderNote(message = "") {
+  for (const id of ["social-note", "provider-note"]) {
+    const note = $(id);
+    if (note) note.textContent = message;
   }
-  if (state.authMode === "recover" && !$("auth-recovery-code").value.trim()) {
-    return "Enter your recovery code.";
-  }
-  if (!password) return state.authMode === "recover" ? "Enter a new password." : "Enter your password.";
-  if (password.length < 8) return "Use a password of at least 8 characters.";
-  return "";
 }
 
-function showRecoveryNotice(code) {
-  $("recovery-notice-value").textContent = code;
-  $("recovery-notice").hidden = false;
+function rememberProviderSession(provider) {
+  const payload = JSON.stringify({ provider, at: Date.now() });
+  for (const storage of [sessionStorage, localStorage]) {
+    try {
+      storage.setItem(PROVIDER_SESSION_KEY, payload);
+    } catch (_) {
+      continue;
+    }
+  }
+}
+
+function readProviderSession() {
+  for (const storage of [sessionStorage, localStorage]) {
+    try {
+      const raw = storage.getItem(PROVIDER_SESSION_KEY);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (parsed && OAUTH_PROVIDER_LABELS[parsed.provider]) return parsed;
+    } catch (_) {
+      continue;
+    }
+  }
+  return null;
+}
+
+function readPendingProvider() {
+  try {
+    const raw = sessionStorage.getItem(PROVIDER_PENDING_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && OAUTH_PROVIDER_LABELS[parsed.provider] ? parsed.provider : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function persistLandingDraft() {
+  const file = state.pendingLandingResumeFile;
+  const draft = {
+    url: state.pendingLandingJobUrl || "",
+    resume: file
+      ? { name: file.name, type: file.type || "text/markdown", text: await file.text() }
+      : null,
+  };
+  sessionStorage.setItem(LANDING_DRAFT_KEY, JSON.stringify(draft));
+}
+
+async function connectProvider(provider) {
+  const label = OAUTH_PROVIDER_LABELS[provider];
+  if (!label || !stageLandingInputs()) return;
+  sessionStorage.setItem(
+    PROVIDER_PENDING_KEY,
+    JSON.stringify({
+      provider,
+      oauth_route: `/api/auth/oauth/${provider}/start`,
+      at: Date.now(),
+    }),
+  );
+  try {
+    await persistLandingDraft();
+  } catch (_) {
+    setLandingStageNote("Your resume could not be saved for sign-in. Please retry after sign-in.");
+  }
+  if (!state.oauthProviders.includes(provider)) {
+    const cached = readProviderSession();
+    if (cached && cached.provider === provider) {
+      setProviderNote(`${label} is not configured here. Reconnect with another provider.`);
+      return;
+    }
+    setProviderNote(`${label} sign-in is not configured yet. Use GitHub or LinkedIn.`);
+    return;
+  }
+  rememberProviderSession(provider);
+  setProviderNote(`Opening ${label}...`);
+  window.location.assign(`/api/auth/oauth/${provider}/start`);
+}
+
+function setFreshJobsVisible(visible) {
+  $("fresh-jobs").hidden = !(visible && state.jobsEnabled);
+}
+
+function renderFreshJobs(jobs) {
+  const results = $("fresh-jobs-results");
+  clear(results);
+  if (!jobs.length) {
+    results.append(el("p", "muted", "No jobs posted in the last 7 days."));
+    return;
+  }
+  for (const job of jobs) {
+    const item = el("article", "fresh-job");
+    const main = el("div", "fresh-job-main");
+    const title = el("a", "fresh-job-title", job.title || job.url);
+    title.href = job.url;
+    title.target = "_blank";
+    title.rel = "noopener noreferrer";
+    const meta = [
+      job.company,
+      job.location,
+      job.source,
+      job.published_text || job.posted_at,
+      job.employment_type,
+      job.category,
+      job.salary,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    main.append(title, el("div", "fresh-job-meta", meta));
+    if (job.snippet) {
+      const snippet = job.snippet.length > 260 ? `${job.snippet.slice(0, 260)}...` : job.snippet;
+      main.append(el("p", "fresh-job-snippet", snippet));
+    }
+    const actions = el("div", "fresh-job-actions");
+    const analyze = el("button", "ghost-button", "Analyze");
+    analyze.type = "button";
+    analyze.addEventListener("click", () => {
+      $("job-url").value = job.url;
+      $("job-text").value = "";
+      $("job-company").value = job.company || "";
+      $("job-role").value = job.title || "";
+      $("analyze-form").scrollIntoView({ behavior: "smooth", block: "center" });
+      $("analyze-form").requestSubmit();
+    });
+    actions.append(analyze);
+    main.append(actions);
+
+    const scoreBox = el("div", "fresh-job-score");
+    const scored = state.jobScores[job.url];
+    if (scored && typeof scored.score === "number") {
+      scoreBox.append(el("strong", "", `${Math.round(scored.score)}%`));
+      scoreBox.append(el("span", "", scored.label || "evidence fit"));
+      scoreBox.title = (scored.warnings || []).join(" ");
+    } else if (scored && scored.error) {
+      scoreBox.append(el("span", "", "unscored"));
+      scoreBox.title = scored.error;
+    } else {
+      scoreBox.append(el("span", "", "scoring..."));
+    }
+    item.append(main, scoreBox);
+    results.append(item);
+  }
+}
+
+async function scoreFreshJobs(jobs) {
+  await Promise.all(
+    jobs.slice(0, 8).map(async (job) => {
+      try {
+        const data = await api("/api/jobs/score", {
+          method: "POST",
+          body: JSON.stringify({
+            url: job.url || "",
+            text: job.snippet || "",
+            company: job.company || "",
+            role: job.title || "",
+          }),
+        });
+        state.jobScores[job.url] = {
+          score: Number(data.score),
+          label: data.label || "evidence fit",
+          warnings: Array.isArray(data.warnings) ? data.warnings : [],
+        };
+      } catch (error) {
+        state.jobScores[job.url] = { error: error.message };
+      }
+      renderFreshJobs(jobs);
+    }),
+  );
+}
+
+async function searchFreshJobs() {
+  const query = $("fresh-job-query").value.trim();
+  const location = $("fresh-job-location").value.trim();
+  const note = $("fresh-jobs-note");
+  const button = $("fresh-jobs-search");
+  if (!query) {
+    note.textContent = "Enter a role or keyword to search.";
+    return;
+  }
+  const params = new URLSearchParams({ q: query });
+  if (location) params.set("location", location);
+  state.jobScores = {};
+  button.disabled = true;
+  button.textContent = "Searching...";
+  note.textContent = "Finding jobs posted in the last 7 days...";
+  try {
+    const data = await api(`/api/jobs/recent?${params.toString()}`);
+    const jobs = Array.isArray(data.jobs) ? data.jobs : [];
+    renderFreshJobs(jobs);
+    note.textContent = jobs.length
+      ? `${jobs.length} recent jobs found. Evidence-fit scores use your active resume.`
+      : "No jobs posted in the last 7 days.";
+    void scoreFreshJobs(jobs);
+  } catch (error) {
+    renderFreshJobs([]);
+    note.textContent = error.message;
+    showNotice(error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Find recent jobs";
+  }
 }
 
 function showRecoveryDialog(code, message) {
@@ -1816,14 +1988,165 @@ async function createRecoveryCode() {
   }
 }
 
-function showAuthPanel(message = "") {
+function landingDefaultNote() {
+  return "Choose a provider to continue.";
+}
+
+function setLandingStageNote(message = "") {
+  const note = $("hero-stage-note");
+  if (note) note.textContent = message;
+}
+
+function stageLandingInputs() {
+  const urlInput = $("hero-job-url");
+  const fileInput = $("hero-resume-file");
+  const url = urlInput ? urlInput.value.trim() : "";
+  const file = fileInput && fileInput.files && fileInput.files[0];
+  if (file) {
+    const invalid = validateResumeFile(file);
+    if (invalid) {
+      setLandingStageNote(invalid.message);
+      return false;
+    }
+  }
+  if (urlInput && url && !urlInput.checkValidity()) {
+    setLandingStageNote("Enter a valid job URL or leave it blank.");
+    return false;
+  }
+  state.pendingLandingJobUrl = url;
+  state.pendingLandingResumeFile = file || null;
+  setLandingStageNote();
+  const note = $("landing-cta-note");
+  if (note) {
+    if (file && url) note.textContent = `We'll open ${url} and upload ${file.name} once your provider is connected.`;
+    else if (file) note.textContent = `We'll upload ${file.name} once your provider is connected.`;
+    else if (url) note.textContent = `We'll open ${url} once your provider is connected.`;
+    else note.textContent = landingDefaultNote();
+  }
+  return true;
+}
+
+function startLandingAnalysis() {
+  if (!stageLandingInputs()) return;
+  openAuthForm();
+}
+
+function initPreviewCarousel() {
+  const track = $("preview-track");
+  const slides = Array.from(track.querySelectorAll(".preview-slide"));
+  const dots = Array.from(track.parentElement.querySelectorAll(".preview-dot-button"));
+  const count = $("preview-count");
+  let index = 0;
+
+  function update(nextIndex) {
+    index = Math.max(0, Math.min(nextIndex, slides.length - 1));
+    count.textContent = `${index + 1} / ${slides.length}`;
+    dots.forEach((dot, dotIndex) => dot.classList.toggle("active", dotIndex === index));
+    return index;
+  }
+
+  function show(nextIndex) {
+    update(nextIndex);
+    track.scrollTo({ left: slides[index].offsetLeft - track.offsetLeft, behavior: "smooth" });
+  }
+
+  $("preview-prev").addEventListener("click", () => show(index - 1));
+  $("preview-next").addEventListener("click", () => show(index + 1));
+  dots.forEach((dot, dotIndex) => dot.addEventListener("click", () => show(dotIndex)));
+  track.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowRight") {
+      event.preventDefault();
+      show(index + 1);
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      show(index - 1);
+    }
+  });
+
+  let scrollTimer = null;
+  track.addEventListener("scroll", () => {
+    clearTimeout(scrollTimer);
+    scrollTimer = setTimeout(() => {
+      const center = track.scrollLeft + track.clientWidth / 2;
+      let closest = 0;
+      let closestDistance = Infinity;
+      slides.forEach((slide, slideIndex) => {
+        const slideCenter = slide.offsetLeft - track.offsetLeft + slide.clientWidth / 2;
+        const distance = Math.abs(slideCenter - center);
+        if (distance < closestDistance) {
+          closest = slideIndex;
+          closestDistance = distance;
+        }
+      });
+      update(closest);
+    }, 80);
+  });
+
+  update(0);
+}
+
+function openHashDetails() {
+  const id = window.location.hash.slice(1);
+  if (!id) return;
+  const section = document.getElementById(id);
+  if (section && section.tagName === "DETAILS") section.open = true;
+}
+
+async function consumeLandingInputs() {
+  let url = state.pendingLandingJobUrl;
+  let file = state.pendingLandingResumeFile;
+  try {
+    const raw = sessionStorage.getItem(LANDING_DRAFT_KEY);
+    if (raw) {
+      const draft = JSON.parse(raw);
+      if (!url && draft?.url) url = draft.url;
+      if (!file && draft?.resume?.text) {
+        file = new File([draft.resume.text], draft.resume.name || "uploaded_resume.md", {
+          type: draft.resume.type || "text/markdown",
+        });
+      }
+    }
+    sessionStorage.removeItem(LANDING_DRAFT_KEY);
+  } catch (_) {
+    sessionStorage.removeItem(LANDING_DRAFT_KEY);
+  }
+  state.pendingLandingJobUrl = "";
+  state.pendingLandingResumeFile = null;
+  if (url) $("job-url").value = url;
+  if (!file) return;
+  try {
+    const profile = await uploadResumeText(file);
+    showNotice(
+      `Resume uploaded from your landing page: ${profile.experience_count} roles, ${profile.skill_count} skills.`,
+      "success",
+    );
+    if (profile.status) updateProfileStatus(profile.status);
+    await refreshHealth();
+  } catch (error) {
+    showNotice(`Could not upload the resume from the landing page: ${error.message}`, "error");
+  }
+}
+
+function setLandingChrome(visible) {
+  document.body.classList.toggle("landing-mode", visible);
+  $("topbar-nav").hidden = !visible;
+  $("topbar-actions").hidden = !visible;
+}
+
+function showAuthPanel(message = "", { expand = false } = {}) {
+  setLandingChrome(true);
   $("auth-panel").hidden = false;
   $("workspace").hidden = true;
   $("status-strip").hidden = true;
-  $("auth-password").value = "";
-  $("recovery-notice").hidden = true;
-  setAuthMode("login");
-  showAuthError(message);
+  $("landing-preview").hidden = expand;
+  $("provider-panel").hidden = !expand;
+  setProviderNote(message);
+}
+
+function openAuthForm() {
+  showAuthPanel("", { expand: true });
+  $("provider-panel").querySelector(".provider-button").focus({ preventScroll: true });
+  $("provider-panel").scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
 function startNewSession() {
@@ -1851,19 +2174,21 @@ function showResumeDialog(applications) {
 }
 
 async function applySession(data) {
+  setLandingChrome(false);
   state.csrf = data.csrf_token || "";
   state.accountEmail = data.account?.email || "";
   state.needsRecoveryCode = Boolean(data.needs_recovery_code);
   $("auth-panel").hidden = true;
   $("workspace").hidden = false;
+  setFreshJobsVisible(true);
   $("status-strip").hidden = false;
   const email = $("account-email");
   email.hidden = !state.accountEmail;
   email.textContent = state.accountEmail;
   $("recovery-code-button").hidden = !state.accountEmail;
   $("logout-button").hidden = !state.accountEmail;
-  showAuthError();
   startNewSession();
+  await consumeLandingInputs();
   if (state.needsRecoveryCode) {
     showNotice(
       "Create a recovery code from the header so you can reset your password later.",
@@ -1877,53 +2202,6 @@ async function applySession(data) {
     showResumeDialog(history.applications);
   } catch (error) {
     console.error(error);
-  }
-}
-
-async function authenticate() {
-  const email = $("auth-email").value.trim();
-  const password = $("auth-password").value;
-  const recoveryCode = $("auth-recovery-code").value.trim();
-  const mode = state.authMode;
-  const validation = validateAuth(email, password);
-  if (validation) {
-    showAuthError(validation);
-    return;
-  }
-  const button = $("auth-submit");
-  const label = button.textContent;
-  button.disabled = true;
-  button.textContent =
-    mode === "register" ? "Creating..." : mode === "recover" ? "Resetting..." : "Signing in...";
-  try {
-    const data = await api(mode === "recover" ? "/api/auth/reset" : `/api/auth/${mode}`, {
-      method: "POST",
-      body: JSON.stringify(
-        mode === "recover"
-          ? { email, recovery_code: recoveryCode, new_password: password }
-          : { email, password },
-      ),
-    });
-    $("auth-password").value = "";
-    $("auth-recovery-code").value = "";
-    if (mode === "recover") {
-      showRecoveryNotice(data.recovery_code);
-      setAuthMode("login");
-      $("auth-email").value = email;
-      return;
-    }
-    await applySession(data);
-    if (data.recovery_code) {
-      showRecoveryDialog(
-        data.recovery_code,
-        "Save this recovery code now. It is shown only once and can reset your password.",
-      );
-    }
-  } catch (error) {
-    showAuthError(error.message);
-  } finally {
-    button.disabled = false;
-    button.textContent = label;
   }
 }
 
@@ -1944,25 +2222,46 @@ async function logout() {
   state.lastRestoredDraft = "";
   clearAllResumeDrafts();
   stopPolling();
+  setFreshJobsVisible(false);
   showAuthPanel();
 }
 
 async function boot() {
   const config = await api("/api/auth/config");
+  const params = new URLSearchParams(window.location.search);
   state.portalMode = Boolean(config.portal_mode);
   state.allowRegistration = Boolean(config.allow_registration);
+  state.oauthProviders = Array.isArray(config.oauth_providers) ? config.oauth_providers : [];
+  state.jobsEnabled = Boolean(config.jobs_enabled);
+  $("landing-cta-note").textContent = landingDefaultNote();
   $("reset-resume").hidden = state.portalMode;
   $("clear-resume").hidden = !state.portalMode;
   $("history-scope").textContent = state.portalMode ? "Your workspace" : "Local only";
-  setAuthMode("login");
+  if (params.has("oauth_error") || params.has("oauth")) {
+    window.history.replaceState({}, "", window.location.pathname);
+  }
   if (!state.portalMode) {
     $("status-strip").hidden = false;
     refreshHealth();
     refreshHistory();
     return;
   }
+  const oauthError = params.get("oauth_error");
+  if (oauthError) {
+    showAuthPanel(oauthError, { expand: true });
+    showNotice(oauthError, "error");
+    return;
+  }
   try {
     await applySession(await api("/api/auth/me"));
+    if (params.get("oauth") === "success") {
+      const provider = readPendingProvider();
+      if (provider) {
+        rememberProviderSession(provider);
+        showNotice(`Signed in with ${OAUTH_PROVIDER_LABELS[provider]}.`, "success");
+      }
+      sessionStorage.removeItem(PROVIDER_PENDING_KEY);
+    }
   } catch (_) {
     showAuthPanel();
   }
@@ -1984,16 +2283,22 @@ $("tracker-status").addEventListener("change", setTrackerStatus);
 $("add-contact").addEventListener("click", saveContact);
 $("draft-outreach").addEventListener("click", createOutreach);
 $("prefill-form").addEventListener("click", sendPrefill);
-$("auth-form").addEventListener("submit", (event) => {
+$("landing-open-auth").addEventListener("click", startLandingAnalysis);
+$("nav-cta").addEventListener("click", startLandingAnalysis);
+$("final-open-auth").addEventListener("click", startLandingAnalysis);
+document.querySelectorAll("[data-oauth-provider]").forEach((button) => {
+  button.addEventListener("click", () => connectProvider(button.dataset.oauthProvider));
+});
+$("hero-starter").addEventListener("submit", (event) => {
   event.preventDefault();
-  authenticate();
+  startLandingAnalysis();
 });
-$("auth-mode-toggle").addEventListener("click", () => {
-  setAuthMode(state.authMode === "login" ? "register" : "login");
-});
-$("auth-forgot").addEventListener("click", () => {
-  setAuthMode("recover");
-  $("auth-email").focus();
+$("hero-job-url").addEventListener("input", () => setLandingStageNote());
+$("hero-resume-file").addEventListener("change", () => setLandingStageNote());
+$("provider-close").addEventListener("click", () => showAuthPanel());
+$("fresh-jobs-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  searchFreshJobs();
 });
 $("recovery-code-button").addEventListener("click", createRecoveryCode);
 $("recovery-dialog-close").addEventListener("click", () => $("recovery-dialog").close());
@@ -2016,5 +2321,8 @@ $("history-add-button").addEventListener("click", () => openSessionDialog(null, 
 $("new-draft-button").addEventListener("click", () => openSessionDialog(null, "resume"));
 $("session-dialog-close").addEventListener("click", () => $("session-dialog").close());
 $("session-form").addEventListener("submit", saveSessionDetails);
+initPreviewCarousel();
+window.addEventListener("hashchange", openHashDetails);
+openHashDetails();
 
 boot();

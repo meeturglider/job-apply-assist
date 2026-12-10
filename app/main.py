@@ -9,12 +9,14 @@ import time
 import uuid
 from collections import deque
 from contextlib import asynccontextmanager
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlencode
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -28,9 +30,22 @@ from app.auth import (
     set_session_cookies,
 )
 from app.config import Settings, settings
+from app.jd.analyze import analyze_job
 from app.jd.fetcher import FetchError, validate_url
+from app.jobs import JobsError, jobs_enabled, search_recent_jobs
 from app.llm import OllamaClient
+from app.matching.scorer import analyze_match
 from app.models import TailoredResume
+from app.oauth import (
+    OAUTH_STATE_COOKIE,
+    STATE_TTL_SECONDS,
+    OAuthError,
+    authorization_url,
+    consume_state,
+    enabled_providers,
+    fetch_identity,
+    issue_state,
+)
 from app.service import ApplicationService
 from app.workspaces import build_account_workspace
 
@@ -46,6 +61,13 @@ class AnalyzeRequest(BaseModel):
     role: str = Field(default="", max_length=200)
     profile_urls: list[str] = Field(default_factory=list, max_length=5)
     application_id: str = Field(default="", max_length=120)
+
+
+class JobScoreRequest(BaseModel):
+    url: str = Field(default="", max_length=2048)
+    text: str = Field(default="", max_length=100_000)
+    company: str = Field(default="", max_length=200)
+    role: str = Field(default="", max_length=200)
 
 
 class ApplicationDetailsRequest(BaseModel):
@@ -298,6 +320,10 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
     app.state.settings = active_settings
     app.state.accounts = accounts
     app.state.sessions = sessions
+    oauth_states: dict[str, tuple[str, float]] = {}
+    app.state.oauth_states = oauth_states
+    jobs_cache: dict[tuple[str, str, int], tuple[float, list[Any]]] = {}
+    jobs_cache_lock = asyncio.Lock()
     rate_windows: dict[str, deque[float]] = {}
     rate_lock = asyncio.Lock()
 
@@ -480,7 +506,110 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         return {
             "portal_mode": portal_mode,
             "allow_registration": active_settings.allow_registration,
+            "oauth_providers": enabled_providers(active_settings),
+            "jobs_enabled": jobs_enabled(active_settings),
         }
+
+    def _resolve_oauth_account(identity: Any) -> Any:
+        assert accounts is not None
+        existing = accounts.find_oauth_account(identity.provider, identity.subject)
+        if existing is not None:
+            return existing
+        email_account = accounts.find_by_email(identity.email)
+        if email_account is not None:
+            accounts.link_oauth(
+                identity.provider, identity.subject, email_account.id, identity.email
+            )
+            linked = accounts.find_oauth_account(identity.provider, identity.subject)
+            return linked or email_account
+        if not active_settings.allow_registration:
+            raise OAuthError("Registration is disabled for this workspace.")
+        created = accounts.create_social(identity.email)
+        if created is None:
+            raise OAuthError("Could not create your workspace. Try another provider.")
+        accounts.link_oauth(identity.provider, identity.subject, created.id, identity.email)
+        return created
+
+    @app.get("/api/auth/oauth/{provider}/start", name="oauth_start")
+    async def oauth_start(provider: str, request: Request) -> RedirectResponse:
+        _require_portal()
+        if provider not in enabled_providers(active_settings):
+            raise HTTPException(status_code=404, detail="That provider is not configured.")
+        redirect_uri = str(request.url_for("oauth_callback", provider=provider))
+        state = issue_state(app.state.oauth_states, provider)
+        target = authorization_url(
+            active_settings,
+            provider,
+            state,
+            redirect_uri,
+            active_settings.allow_registration,
+        )
+        response = RedirectResponse(target, status_code=303)
+        response.set_cookie(
+            OAUTH_STATE_COOKIE,
+            state,
+            httponly=True,
+            samesite="lax",
+            secure=active_settings.session_cookie_secure,
+            max_age=STATE_TTL_SECONDS,
+            path="/",
+        )
+        return response
+
+    @app.get("/api/auth/oauth/{provider}/callback", name="oauth_callback")
+    async def oauth_callback(provider: str, request: Request) -> RedirectResponse:
+        _require_portal()
+        assert accounts is not None and sessions is not None
+
+        def failed(message: str) -> RedirectResponse:
+            response = RedirectResponse(f"/?{urlencode({'oauth_error': message})}", status_code=303)
+            response.delete_cookie(
+                OAUTH_STATE_COOKIE,
+                path="/",
+                secure=active_settings.session_cookie_secure,
+                samesite="lax",
+            )
+            return response
+
+        if provider not in enabled_providers(active_settings):
+            return failed("That provider is not configured.")
+        if request.query_params.get("error"):
+            return failed("Provider sign-in was cancelled or denied.")
+        code = request.query_params.get("code", "")
+        state = request.query_params.get("state", "")
+        cookie_state = request.cookies.get(OAUTH_STATE_COOKIE, "")
+        state_valid = bool(
+            cookie_state
+            and secrets.compare_digest(state, cookie_state)
+            and consume_state(app.state.oauth_states, state, provider)
+        )
+        if not state_valid:
+            return failed("Sign-in session expired. Try again.")
+        try:
+            identity = await fetch_identity(
+                active_settings,
+                provider,
+                code,
+                str(request.url_for("oauth_callback", provider=provider)),
+            )
+            account = _resolve_oauth_account(identity)
+        except OAuthError as exc:
+            return failed(str(exc))
+        session = sessions.create(account, _account_workspace(account))
+        response = RedirectResponse("/?oauth=success", status_code=303)
+        set_session_cookies(
+            response,
+            session,
+            secure=active_settings.session_cookie_secure,
+            max_age=active_settings.session_ttl_minutes * 60,
+        )
+        response.delete_cookie(
+            OAUTH_STATE_COOKIE,
+            path="/",
+            secure=active_settings.session_cookie_secure,
+            samesite="lax",
+        )
+        return response
 
     @app.post("/api/auth/register")
     async def register(payload: AccountRequest, response: Response) -> dict[str, object]:
@@ -584,6 +713,104 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "session_only": False,
             "csrf_token": session.csrf_token,
             "needs_recovery_code": not accounts.needs_recovery_code(session.user_id),
+        }
+
+    @app.get("/api/jobs/recent")
+    async def recent_jobs(q: str = "", location: str = "", limit: int = 12) -> dict[str, object]:
+        if not jobs_enabled(active_settings):
+            raise HTTPException(status_code=503, detail="Fresh job search is not configured.")
+        query = q.strip()[:120]
+        place = location.strip()[:120]
+        if not query:
+            raise HTTPException(status_code=400, detail="Enter a role or keyword to search.")
+        count = max(1, min(limit, active_settings.jobs_max_results, 25))
+        cache_key = (query.casefold(), place.casefold(), count)
+        now = time.monotonic()
+        ttl = active_settings.jobs_cache_minutes * 60
+        async with jobs_cache_lock:
+            cached = jobs_cache.get(cache_key)
+            if cached and now - cached[0] < ttl:
+                return {
+                    "jobs": [asdict(job) for job in cached[1]],
+                    "cached": True,
+                    "window_days": 7,
+                }
+        try:
+            jobs = await search_recent_jobs(active_settings, query, place, count)
+        except JobsError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+        async with jobs_cache_lock:
+            jobs_cache[cache_key] = (time.monotonic(), jobs)
+        return {
+            "jobs": [asdict(job) for job in jobs],
+            "cached": False,
+            "window_days": 7,
+        }
+
+    @app.post("/api/jobs/score")
+    async def score_job(request: Request, payload: JobScoreRequest) -> dict[str, object]:
+        workspace = _workspace(request)
+        text = payload.text.strip()
+        url = payload.url.strip()
+        if not text and not url:
+            raise HTTPException(
+                status_code=422, detail="Provide a job URL or job description text."
+            )
+        profile_status = workspace.profiles.status()
+        if not profile_status.get("uploaded_resume") and not profile_status.get(
+            "master_resume_exists"
+        ):
+            raise HTTPException(status_code=422, detail="Upload a resume before scoring a job.")
+        score_warnings: list[str] = []
+        try:
+            if url:
+                try:
+                    extraction = await workspace._ingest(url=url, text=text)
+                except FetchError:
+                    if len(text) < 100:
+                        raise
+                    description = text
+                    extraction_method = "source_snippet"
+                    score_warnings.append("Full posting unavailable; scored from source snippet.")
+                else:
+                    description = extraction.text
+                    url = extraction.source_url or url
+                    extraction_method = extraction.method
+            elif len(text) >= 100:
+                description = text
+                extraction_method = "provided_text"
+            else:
+                raise ValueError(
+                    "Provide a job URL or at least 100 characters of job description text."
+                )
+            llm = OllamaClient(active_settings.model_copy(update={"llm_provider": "none"}))
+            job = await analyze_job(
+                description,
+                llm,
+                title=payload.role.strip(),
+                company=payload.company.strip(),
+                source_url=url,
+            )
+            profile = await workspace.profiles.load()
+            analysis = analyze_match(job, profile)
+        except FetchError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        suitability = analysis.score_report.candidate_suitability
+        return {
+            "score": suitability.percentage,
+            "label": analysis.score_label,
+            "provisional": True,
+            "basis": "profile_evidence",
+            "extraction_method": extraction_method,
+            "score_report": analysis.score_report.model_dump(mode="json"),
+            "matched_skills": analysis.matched_skills,
+            "partial_skills": analysis.partial_skills,
+            "missing_must_have": analysis.missing_must_have,
+            "missing_nice_to_have": analysis.missing_nice_to_have,
+            "matches": [match.model_dump(mode="json") for match in analysis.matches[:12]],
+            "warnings": score_warnings + list(job.warnings) + list(analysis.warnings),
         }
 
     @app.get("/api/health")

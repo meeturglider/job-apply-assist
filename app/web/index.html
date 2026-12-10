@@ -7,13 +7,44 @@
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
+  <svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="icon-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="icon-shield-check" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="icon-alert-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16h.01"/></symbol>
+    <symbol id="icon-file-check" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></symbol>
+    <symbol id="icon-file-up" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></symbol>
+    <symbol id="icon-brain" viewBox="0 0 24 24"><path d="M12 5a3 3 0 0 0-6 0v1a3 3 0 0 0-2 5 3 3 0 0 0 2 4v1a3 3 0 0 0 6 0Z"/><path d="M12 5a3 3 0 0 1 6 0v1a3 3 0 0 1 2 5 3 3 0 0 1-2 4v1a3 3 0 0 1-6 0Z"/></symbol>
+    <symbol id="icon-lightbulb" viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 13v3h8v-3a7 7 0 0 0-4-13Z"/></symbol>
+    <symbol id="icon-lock-keyhole" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1"/></symbol>
+    <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+    <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="icon-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/></symbol>
+    <symbol id="icon-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
+    <symbol id="icon-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="icon-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6 6"/></symbol>
+    <symbol id="icon-google" viewBox="0 0 24 24"><text x="12" y="17" text-anchor="middle" font-family="Arial, sans-serif" font-size="15" font-weight="700" fill="currentColor" stroke="none">G</text></symbol>
+    <symbol id="icon-linkedin" viewBox="0 0 24 24"><path d="M6 9v10"/><circle cx="6" cy="5" r="1"/><path d="M10 19V9"/><path d="M10 14a4 4 0 0 1 8 0v5"/></symbol>
+    <symbol id="icon-github" viewBox="0 0 24 24"><path d="M9 19c-4 1.3-4-2.4-5.5-3M15 21v-3.9a3.3 3.3 0 0 0-.9-2.6c3.1-.3 6.4-1.5 6.4-6.9A5.4 5.4 0 0 0 18.9 4 5 5 0 0 0 18.8 1S17.7.6 15 2.6a13 13 0 0 0-6.2 0C6.1.6 5 1 5 1A5 5 0 0 0 5 4a5.4 5.4 0 0 0-1.5 3.7c0 5.4 3.3 6.6 6.4 6.9a3.3 3.3 0 0 0-.9 2.6V21"/></symbol>
+    <symbol id="icon-microsoft" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" fill="currentColor" stroke="none"/><rect x="13" y="3" width="8" height="8" fill="currentColor" stroke="none"/><rect x="3" y="13" width="8" height="8" fill="currentColor" stroke="none"/><rect x="13" y="13" width="8" height="8" fill="currentColor" stroke="none"/></symbol>
+  </svg>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-mark">JA</div>
+      <div class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-shield-check"></use></svg></div>
       <div>
         <div class="brand-name">Job Apply Assist</div>
         <div class="brand-sub">Evidence-based ATS tailoring</div>
       </div>
+    </div>
+    <nav class="topbar-nav" id="topbar-nav" aria-label="Landing navigation" hidden>
+      <a href="#features">Features</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#about">About</a>
+      <a href="#privacy">Privacy</a>
+      <a href="#terms">Terms</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <div class="topbar-actions" id="topbar-actions" hidden>
+      <button class="landing-button landing-button-small" id="nav-cta" type="button">Analyse a job</button>
     </div>
     <div class="status-strip" id="status-strip">
       <span class="pill" id="llm-status">Checking model...</span>
@@ -25,23 +56,327 @@
     </div>
   </header>
 
-  <section class="auth-card" id="auth-panel" hidden>
-    <h2 id="auth-title">Sign in to your private workspace</h2>
-    <p class="muted">Your resume, jobs, and tracker stay private in this account's workspace.</p>
-    <form id="auth-form" novalidate>
-      <label class="field"><span>Email</span><input id="auth-email" type="email" autocomplete="username" required></label>
-      <label class="field"><span id="auth-password-label">Password</span><input id="auth-password" type="password" autocomplete="current-password" required minlength="8"></label>
-      <label class="field" id="auth-recovery-code-field" hidden><span>Recovery code</span><input id="auth-recovery-code" type="text" autocomplete="one-time-code" spellcheck="false" placeholder="XXXXX-XXXXX-XXXXX-XXXXX"></label>
-      <button class="primary-button" id="auth-submit" type="submit">Sign in</button>
-    </form>
-    <button class="link-button" id="auth-forgot" type="button" hidden>Forgot password?</button>
-    <button class="link-button" id="auth-mode-toggle" type="button" hidden>New user? Create account</button>
-    <div class="form-error" id="auth-error" hidden></div>
-    <div class="recovery-notice" id="recovery-notice" hidden>
-      <strong>Save this recovery code</strong>
-      <p class="micro">It is shown only once. Store it somewhere safe.</p>
-      <code id="recovery-notice-value"></code>
+  <section class="landing" id="auth-panel" hidden>
+    <section class="landing-ready" aria-labelledby="final-cta-title">
+      <div>
+        <span class="section-kicker">Ready when you are</span>
+        <h2 id="final-cta-title">Your next opportunity deserves more than a keyword match.</h2>
+        <p>Understand your strengths. Identify your gaps. Present your experience with confidence.</p>
+      </div>
+      <button class="landing-button" id="final-open-auth" type="button">
+        Analyse your first job <svg class="icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+      </button>
+    </section>
+
+    <div class="landing-hero" id="top">
+      <div class="landing-copy">
+        <div class="landing-eyebrow">Evidence-led career intelligence</div>
+        <h1>Stop guessing your job fit. Start proving it.</h1>
+        <p class="landing-lede">
+          Understand how your experience matches a job, identify genuine qualification gaps and
+          create an evidence-backed resume.
+        </p>
+
+        <div class="hero-actions">
+          <button class="landing-button" id="landing-open-auth" type="button">
+            Analyse my job match <svg class="icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
+          </button>
+          <a class="secondary-action" href="#how-it-works">Explore how it works</a>
+        </div>
+
+        <div class="social-login" id="social-login" aria-label="Sign up or log in with a provider">
+          <div class="social-heading">
+            <span class="social-label">Sign up or log in with</span>
+            <p class="social-note" id="social-note" aria-live="polite"></p>
+          </div>
+          <div class="social-buttons">
+            <button class="social-button" type="button" data-oauth-provider="google"><svg class="icon provider-google" aria-hidden="true"><use href="#icon-google"></use></svg>Google</button>
+            <button class="social-button" type="button" data-oauth-provider="linkedin"><svg class="icon provider-linkedin" aria-hidden="true"><use href="#icon-linkedin"></use></svg>LinkedIn</button>
+            <button class="social-button" type="button" data-oauth-provider="github"><svg class="icon provider-github" aria-hidden="true"><use href="#icon-github"></use></svg>GitHub</button>
+            <button class="social-button" type="button" data-oauth-provider="microsoft"><svg class="icon provider-microsoft" aria-hidden="true"><use href="#icon-microsoft"></use></svg>Microsoft</button>
+          </div>
+        </div>
+
+        <form class="hero-starter" id="hero-starter" novalidate>
+          <label class="hero-field">
+            <span>Job description URL</span>
+            <input id="hero-job-url" type="url" placeholder="https://company.com/jobs/role" autocomplete="off">
+          </label>
+          <label class="hero-field hero-file-field">
+            <span>Resume file</span>
+            <input id="hero-resume-file" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain">
+          </label>
+          <button class="landing-button landing-button-quiet" id="hero-submit" type="submit">Start with this role</button>
+        </form>
+        <p class="hero-file-note">Markdown or text resumes are accepted today. PDF and DOCX are generated exports.</p>
+        <p class="hero-stage-note" id="hero-stage-note" aria-live="polite"></p>
+
+        <ul class="trust-signals" aria-label="Product promises">
+          <li>Evidence-based analysis</li>
+          <li>Transparent scoring</li>
+          <li>No fabricated experience</li>
+          <li>No auto-submit</li>
+        </ul>
+      </div>
+
+      <div class="landing-side">
+        <div class="landing-preview" id="landing-preview">
+          <div class="preview-chrome" aria-hidden="true">
+            <span class="preview-dot"></span><span class="preview-dot"></span><span class="preview-dot"></span>
+            <span class="preview-path">workspace / analysis</span>
+          </div>
+          <div class="preview-body">
+            <div class="preview-topline">
+              <span class="preview-label">Interface preview</span>
+              <div class="preview-controls" aria-label="Preview controls">
+                <button class="preview-control" id="preview-prev" type="button" aria-label="Previous feature">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-chevron-left"></use></svg>
+                </button>
+                <span class="preview-count" id="preview-count">1 / 4</span>
+                <button class="preview-control" id="preview-next" type="button" aria-label="Next feature">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-chevron-right"></use></svg>
+                </button>
+              </div>
+            </div>
+            <div class="preview-track" id="preview-track" tabindex="0" aria-label="Product preview features">
+              <article class="preview-slide" data-preview-title="Job suitability">
+                <div class="preview-heading">
+                  <div>
+                    <span class="micro">Target role · Platform Engineer</span>
+                    <h2>Job suitability</h2>
+                  </div>
+                  <span class="preview-status">Evidence review</span>
+                </div>
+                <div class="preview-metrics">
+                  <div class="preview-metric preview-metric-strong">
+                    <span class="preview-metric-icon">✓</span>
+                    <div><strong>Direct evidence</strong><span>Experience mapped to requirements</span></div>
+                  </div>
+                  <div class="preview-metric preview-metric-partial">
+                    <span class="preview-metric-icon">~</span>
+                    <div><strong>Partial evidence</strong><span>Dates or context need review</span></div>
+                  </div>
+                  <div class="preview-metric preview-metric-missing">
+                    <span class="preview-metric-icon">!</span>
+                    <div><strong>Missing evidence</strong><span>Unmet mandatory requirement</span></div>
+                  </div>
+                </div>
+                <div class="preview-grid">
+                  <div><span class="micro">Requirement</span><p>Three years of GenAI experience</p></div>
+                  <div><span class="micro">Evidence</span><p>Project dates reviewed</p></div>
+                  <div><span class="micro">Result</span><p><span class="evidence-tag partial">Partial</span> Duration not established</p></div>
+                </div>
+              </article>
+              <article class="preview-slide" data-preview-title="Evidence mapping">
+                <div class="preview-heading">
+                  <div>
+                    <span class="micro">Evidence map</span>
+                    <h2>What supports each match</h2>
+                  </div>
+                  <span class="preview-status">Provenance visible</span>
+                </div>
+                <div class="preview-source-list">
+                  <div><span class="preview-source-tag">Resume</span><span>Kubernetes · direct experience</span></div>
+                  <div><span class="preview-source-tag">Portfolio</span><span>PoC project evidence · separate source</span></div>
+                  <div><span class="preview-source-tag">Extra URL</span><span>Public profile · fetched for this analysis</span></div>
+                </div>
+                <p class="preview-caption">Sources are tagged separately. External evidence is not folded into the final resume score.</p>
+              </article>
+              <article class="preview-slide" data-preview-title="Gap analysis">
+                <div class="preview-heading">
+                  <div>
+                    <span class="micro">Gaps and partials</span>
+                    <h2>Honest qualification gaps</h2>
+                  </div>
+                  <span class="preview-status">No invented skills</span>
+                </div>
+                <div class="preview-gap-list">
+                  <div><span class="evidence-tag partial">Partial</span><span>GenAI duration not established from project dates.</span></div>
+                  <div><span class="evidence-tag missing">Missing</span><span>Mandatory certification not found in any source.</span></div>
+                  <div><span class="evidence-tag direct">Direct</span><span>Kubernetes requirement supported by resume experience.</span></div>
+                </div>
+                <p class="preview-caption">A keyword overlap does not hide an unmet mandatory requirement.</p>
+              </article>
+              <article class="preview-slide" data-preview-title="Tailored resume">
+                <div class="preview-heading">
+                  <div>
+                    <span class="micro">Generated resume</span>
+                    <h2>Ready to review and export</h2>
+                  </div>
+                  <span class="preview-status">You review every claim</span>
+                </div>
+                <div class="preview-output-list">
+                  <div><svg class="icon" aria-hidden="true"><use href="#icon-shield-check"></use></svg><span>ATS readability checks</span></div>
+                  <div><svg class="icon" aria-hidden="true"><use href="#icon-file-check"></use></svg><span>Truthfulness checks</span></div>
+                  <div><svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg><span>PDF and DOCX exports</span></div>
+                </div>
+                <p class="preview-caption">Illustrative layout. No match percentage is shown before a real analysis.</p>
+              </article>
+            </div>
+            <div class="preview-dots" aria-label="Preview slides">
+              <button class="preview-dot-button active" type="button" data-preview-index="0" aria-label="Show job suitability"></button>
+              <button class="preview-dot-button" type="button" data-preview-index="1" aria-label="Show evidence mapping"></button>
+              <button class="preview-dot-button" type="button" data-preview-index="2" aria-label="Show gap analysis"></button>
+              <button class="preview-dot-button" type="button" data-preview-index="3" aria-label="Show tailored resume"></button>
+            </div>
+          </div>
+          <p class="landing-cta-note" id="landing-cta-note">Choose a provider to continue.</p>
+        </div>
+
+        <div class="provider-panel" id="provider-panel" hidden>
+          <button class="auth-close" id="provider-close" type="button" aria-label="Close provider options">×</button>
+          <div class="provider-heading">
+            <span class="micro">One step to continue</span>
+            <h2 id="provider-title">Sign up or log in</h2>
+            <p class="muted" id="provider-subtitle">Choose a provider to open your private workspace.</p>
+          </div>
+          <div class="provider-options">
+            <button class="provider-button" type="button" data-oauth-provider="google"><svg class="icon provider-google" aria-hidden="true"><use href="#icon-google"></use></svg>Continue with Google</button>
+            <button class="provider-button" type="button" data-oauth-provider="linkedin"><svg class="icon provider-linkedin" aria-hidden="true"><use href="#icon-linkedin"></use></svg>Continue with LinkedIn</button>
+            <button class="provider-button" type="button" data-oauth-provider="github"><svg class="icon provider-github" aria-hidden="true"><use href="#icon-github"></use></svg>Continue with GitHub</button>
+            <button class="provider-button" type="button" data-oauth-provider="microsoft"><svg class="icon provider-microsoft" aria-hidden="true"><use href="#icon-microsoft"></use></svg>Continue with Microsoft</button>
+          </div>
+          <p class="provider-note" id="provider-note" aria-live="polite"></p>
+        </div>
+      </div>
     </div>
+
+    <section class="landing-section" id="features" aria-labelledby="features-title">
+      <div class="section-heading">
+        <span class="section-kicker">Product capabilities</span>
+        <h2 id="features-title">Four signals, one honest decision.</h2>
+        <p>Every stage stays tied to a real requirement, a real source, or a clearly marked gap.</p>
+      </div>
+      <div class="landing-features">
+        <article class="feature-card">
+          <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-target"></use></svg></span>
+          <h3>Job suitability</h3>
+          <p>Understand fit against actual job requirements.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-shield-check"></use></svg></span>
+          <h3>Evidence mapping</h3>
+          <p>See which experience supports each requirement.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-alert-circle"></use></svg></span>
+          <h3>Qualification gaps</h3>
+          <p>Identify missing and partially demonstrated qualifications.</p>
+        </article>
+        <article class="feature-card">
+          <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-file-check"></use></svg></span>
+          <h3>Tailored resume</h3>
+          <p>Generate an ATS-readable resume grounded in your experience.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="landing-section" id="how-it-works" aria-labelledby="steps-title">
+      <div class="section-heading">
+        <span class="section-kicker">How it works</span>
+        <h2 id="steps-title">From source evidence to final document.</h2>
+      </div>
+      <ol class="landing-flow">
+        <li>
+          <span class="step-number">01</span>
+          <svg class="icon" aria-hidden="true"><use href="#icon-file-up"></use></svg>
+          <h3>Build your career profile</h3>
+          <p>Import a resume and add public portfolio or LinkedIn URLs for the next analysis.</p>
+        </li>
+        <li>
+          <span class="step-number">02</span>
+          <svg class="icon" aria-hidden="true"><use href="#icon-brain"></use></svg>
+          <h3>Analyse the opportunity</h3>
+          <p>Extract mandatory qualifications, preferred skills and responsibilities.</p>
+        </li>
+        <li>
+          <span class="step-number">03</span>
+          <svg class="icon" aria-hidden="true"><use href="#icon-shield-check"></use></svg>
+          <h3>Understand your evidence</h3>
+          <p>Separate direct, adjacent, missing and unverified experience.</p>
+        </li>
+        <li>
+          <span class="step-number">04</span>
+          <svg class="icon" aria-hidden="true"><use href="#icon-file-check"></use></svg>
+          <h3>Generate your application</h3>
+          <p>Create a tailored resume, review every claim and export the final document.</p>
+        </li>
+      </ol>
+    </section>
+
+    <section class="landing-section evidence-section" id="evidence-not-keywords" aria-labelledby="evidence-title">
+      <div class="section-heading">
+        <span class="section-kicker">Signature differentiator</span>
+        <h2 id="evidence-title">Evidence, not keywords.</h2>
+        <p>Keyword presence can show overlap. It cannot prove duration, context or qualification.</p>
+      </div>
+      <div class="comparison-grid">
+        <article class="comparison-panel">
+          <span class="comparison-label comparison-label-keyword">Keyword-only signal</span>
+          <h3>What appears to match</h3>
+          <ul>
+            <li>Requirement: three years of GenAI experience.</li>
+            <li>Resume contains “Gemini”.</li>
+            <li>Resume contains “Vertex AI”.</li>
+            <li>The overlap is marked as matched without establishing duration or project context.</li>
+          </ul>
+          <p class="comparison-note">This illustrates a keyword-only signal, not the behaviour of every product.</p>
+        </article>
+        <article class="comparison-panel comparison-panel-jobassist">
+          <span class="comparison-label comparison-label-evidence">Job Assist evidence check</span>
+          <h3>What is actually supported</h3>
+          <ul>
+            <li>Requirement: three years of GenAI experience.</li>
+            <li>Relevant project evidence is identified.</li>
+            <li>Project dates are examined.</li>
+            <li>Duration is not established.</li>
+          </ul>
+          <p class="comparison-result"><span class="evidence-tag partial">Partial</span> The missing duration is explained instead of hidden.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="landing-section" id="resume-intelligence" aria-labelledby="resume-title">
+      <div class="section-heading">
+        <span class="section-kicker">Resume intelligence</span>
+        <h2 id="resume-title">Useful outputs, grounded in your sources.</h2>
+      </div>
+      <ul class="output-list">
+        <li><svg class="icon" aria-hidden="true"><use href="#icon-shield-check"></use></svg><span>ATS readability checks</span></li>
+        <li><svg class="icon" aria-hidden="true"><use href="#icon-alert-circle"></use></svg><span>Missing qualification analysis</span></li>
+        <li><svg class="icon" aria-hidden="true"><use href="#icon-target"></use></svg><span>Resume keyword coverage</span></li>
+        <li><svg class="icon" aria-hidden="true"><use href="#icon-lightbulb"></use></svg><span>Evidence-backed bullet suggestions</span></li>
+        <li><svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg><span>PDF and DOCX generation</span></li>
+        <li><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg><span>Analysis history<span class="roadmap-tag">Resume version history is roadmap</span></span></li>
+        <li><svg class="icon" aria-hidden="true"><use href="#icon-briefcase"></use></svg><span>Application tracker history</span></li>
+      </ul>
+    </section>
+
+    <section class="landing-section landing-info-section" aria-labelledby="info-title">
+      <div class="section-heading">
+        <span class="section-kicker">Product information</span>
+        <h2 id="info-title">Details, when you need them.</h2>
+      </div>
+      <div class="landing-info-strip">
+        <details id="about">
+          <summary><svg class="icon" aria-hidden="true"><use href="#icon-brain"></use></svg>About</summary>
+          <p>Job Apply Assist connects a career profile, job requirements and provenance so candidates can understand and prove their suitability through truthful, explainable evidence—not just keyword matching.</p>
+        </details>
+        <details id="privacy">
+          <summary><svg class="icon" aria-hidden="true"><use href="#icon-lock-keyhole"></use></svg>Privacy</summary>
+          <p>Local mode writes under <code>data/applications/</code> and <code>data/profile/</code>; portal mode uses <code>data/users/&lt;account_id&gt;</code> and <code>data/accounts.db</code>. Analysis calls the configured Ollama endpoint (default <code>http://localhost:11434</code>; set <code>OLLAMA_BASE_URL</code> for another host); job and profile URLs are fetched by the server. Resume, portfolio and extra-URL evidence stay separate in provenance. There is no self-service delete button yet.</p>
+        </details>
+        <details id="terms">
+          <summary><svg class="icon" aria-hidden="true"><use href="#icon-file-check"></use></svg>Terms</summary>
+          <p>Self-hosted analysis only. Review every generated claim before use. No automatic submission, interview guarantee, or verification of source documents is provided.</p>
+        </details>
+        <details id="contact">
+          <summary><svg class="icon" aria-hidden="true"><use href="#icon-briefcase"></use></svg>Contact</summary>
+          <p>No support address is bundled. Contact the operator or administrator of the instance you are using.</p>
+        </details>
+      </div>
+    </section>
+
   </section>
 
   <dialog class="resume-dialog" id="recovery-dialog">
@@ -151,6 +486,28 @@
     </aside>
 
     <section class="content">
+      <section class="panel fresh-jobs" id="fresh-jobs" hidden>
+        <div class="panel-heading">
+          <h2>Fresh jobs</h2>
+          <span class="micro">Posted in the last 7 days</span>
+        </div>
+        <form id="fresh-jobs-form">
+          <div class="field-row">
+            <label class="field">
+              <span>Role or keyword</span>
+              <input id="fresh-job-query" type="text" placeholder="Platform engineer" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>Location</span>
+              <input id="fresh-job-location" type="text" placeholder="Remote or city" autocomplete="off">
+            </label>
+          </div>
+          <button class="primary-button" id="fresh-jobs-search" type="submit">Find recent jobs</button>
+        </form>
+        <p class="micro field-note" id="fresh-jobs-note">Jobs are fetched by this server; sign-in credentials are never requested here.</p>
+        <div id="fresh-jobs-results" class="fresh-jobs-results"></div>
+      </section>
+
       <div class="empty-state" id="empty-state">
         <div class="empty-kicker">Apply smarter, not harder</div>
         <h1>Match your evidence to the job before you write a word.</h1>

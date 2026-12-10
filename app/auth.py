@@ -75,6 +75,19 @@ class AccountStore:
                 )
                 """
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS oauth_identities (
+                    provider TEXT NOT NULL,
+                    subject TEXT NOT NULL,
+                    account_id TEXT NOT NULL,
+                    email TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    PRIMARY KEY (provider, subject),
+                    FOREIGN KEY (account_id) REFERENCES accounts(id)
+                )
+                """
+            )
             columns = {row["name"] for row in connection.execute("PRAGMA table_info(accounts)")}
             if "recovery_hash" not in columns:
                 connection.execute("ALTER TABLE accounts ADD COLUMN recovery_hash TEXT")
@@ -170,6 +183,72 @@ class AccountStore:
     def create(self, email: str, password: str) -> Account | None:
         account, _ = self.create_with_recovery(email, password)
         return account
+
+    def create_social(self, email: str) -> Account | None:
+        normalized = self.normalize_email(email)
+        if not normalized or "@" not in normalized:
+            return None
+        account_id = secrets.token_urlsafe(18)
+        created_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        try:
+            with self._connect() as connection:
+                connection.execute(
+                    """
+                    INSERT INTO accounts (id, email, password_hash, created_at)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (
+                        account_id,
+                        normalized,
+                        self.hash_password(secrets.token_urlsafe(48)),
+                        created_at,
+                    ),
+                )
+        except sqlite3.IntegrityError:
+            return None
+        return Account(
+            id=account_id,
+            email=normalized,
+            created_at=created_at,
+            has_recovery_code=False,
+        )
+
+    def find_by_email(self, email: str) -> Account | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT id, email, created_at, recovery_hash
+                FROM accounts WHERE email = ?
+                """,
+                (self.normalize_email(email),),
+            ).fetchone()
+        return self._account_from_row(row) if row else None
+
+    def find_oauth_account(self, provider: str, subject: str) -> Account | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT a.id, a.email, a.created_at, a.recovery_hash
+                FROM oauth_identities AS o
+                JOIN accounts AS a ON a.id = o.account_id
+                WHERE o.provider = ? AND o.subject = ?
+                """,
+                (provider, subject),
+            ).fetchone()
+        return self._account_from_row(row) if row else None
+
+    def link_oauth(self, provider: str, subject: str, account_id: str, email: str) -> bool:
+        created_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        with self._connect() as connection:
+            cursor = connection.execute(
+                """
+                INSERT OR IGNORE INTO oauth_identities
+                    (provider, subject, account_id, email, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (provider, subject, account_id, self.normalize_email(email), created_at),
+            )
+        return cursor.rowcount > 0
 
     def set_recovery_code(self, account_id: str) -> str:
         recovery_code = self.generate_recovery_code()

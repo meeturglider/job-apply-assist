@@ -15,6 +15,7 @@ def _settings(tmp_path: Path) -> Settings:
         master_resume_path=tmp_path / "MASTER_RESUME.md",
         portfolio_base_url="http://127.0.0.1:9",
         data_dir=tmp_path / "data",
+        portal_mode=False,
         shared_password="",
     )
 
