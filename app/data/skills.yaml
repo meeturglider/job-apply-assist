@@ -1,0 +1,224 @@
+# Canonical skills and aliases used for deterministic, evidence-based matching.
+# Add new entries as the candidate's profile grows.
+- canonical: Google Cloud Platform
+  category: Cloud
+  aliases: [gcp, google cloud, google cloud platform, google cloud services]
+- canonical: Amazon Web Services
+  category: Cloud
+  aliases: [aws, amazon web services, amazon cloud]
+- canonical: Microsoft Azure
+  category: Cloud
+  aliases: [azure, microsoft azure]
+- canonical: Kubernetes
+  category: Containers
+  aliases: [k8s, kubernetes, kubernetes engine, gke, eks, aks]
+- canonical: Docker
+  category: Containers
+  aliases: [docker, containerization, containers, containerised, containerized]
+- canonical: Cloud Run
+  category: Cloud
+  aliases: [cloud run, cloudrun]
+- canonical: Terraform
+  category: Infrastructure as Code
+  aliases: [terraform, tf, hashicorp terraform]
+- canonical: Ansible
+  category: Infrastructure as Code
+  aliases: [ansible]
+- canonical: Infrastructure as Code
+  category: Infrastructure as Code
+  aliases: [iac, infrastructure as code, infrastructure automation]
+- canonical: Python
+  category: Programming
+  aliases: [python, python3, boto, boto2, boto3]
+- canonical: Shell Scripting
+  category: Programming
+  aliases: [shell, bash, shell scripting, zsh, unix shell]
+- canonical: Linux
+  category: Operating Systems
+  aliases: [linux, unix, rhel, ubuntu, centos]
+- canonical: CI/CD
+  category: DevOps
+  aliases: [ci/cd, cicd, continuous integration, continuous delivery, continuous deployment]
+- canonical: Jenkins
+  category: DevOps
+  aliases: [jenkins, cloudbees, cloudbees jenkins]
+- canonical: GitHub Actions
+  category: DevOps
+  aliases: [github actions, github workflows, gh actions]
+- canonical: GitLab CI
+  category: DevOps
+  aliases: [gitlab ci, gitlab pipelines]
+- canonical: Cloud Build
+  category: DevOps
+  aliases: [cloud build, google cloud build]
+- canonical: Argo CD
+  category: DevOps
+  aliases: [argocd, argo cd, argo]
+- canonical: GitOps
+  category: DevOps
+  aliases: [gitops]
+- canonical: Git
+  category: DevOps
+  aliases: [git, github, gitlab, svn, version control]
+- canonical: Platform Engineering
+  category: Platform Engineering
+  aliases: [platform engineering, platform engineer, internal developer platform, idp]
+- canonical: Site Reliability Engineering
+  category: Reliability
+  aliases: [sre, site reliability engineering, site reliability engineer, reliability engineering]
+- canonical: DevOps
+  category: DevOps
+  aliases: [devops, dev ops, devops engineering]
+- canonical: Cloud Architecture
+  category: Architecture
+  aliases: [cloud architecture, cloud architect, solution architecture, solution architect, infrastructure architecture]
+- canonical: Distributed Systems
+  category: Architecture
+  aliases: [distributed systems, distributed computing, microservices]
+- canonical: Microservices
+  category: Architecture
+  aliases: [microservices, microservice architecture, service-oriented architecture]
+- canonical: Serverless
+  category: Architecture
+  aliases: [serverless, serverless computing, functions as a service, faas]
+- canonical: Monitoring
+  category: Observability
+  aliases: [monitoring, metrics, dashboards, cloud monitoring, prometheus, grafana]
+- canonical: Logging
+  category: Observability
+  aliases: [logging, logs, cloud logging, elk, splunk, log management]
+- canonical: Observability
+  category: Observability
+  aliases: [observability, tracing, cloud trace, opentelemetry, distributed tracing]
+- canonical: Incident Management
+  category: Reliability
+  aliases: [incident management, incident response, incident handling, on-call, oncall]
+- canonical: Cloud Operations
+  category: Operations
+  aliases: [cloud operations, cloud ops, support operations, operations]
+- canonical: IAM
+  category: Security
+  aliases: [iam, identity and access management, identity access management, access management]
+- canonical: Cloud Security
+  category: Security
+  aliases: [cloud security, security engineering, security posture, security best practices]
+- canonical: Network Security
+  category: Security
+  aliases: [network security, firewall, vpn, vpc, vpc peering, networking]
+- canonical: Compliance
+  category: Security
+  aliases: [compliance, soc2, soc 2, iso 27001, hipaa, pci, governance]
+- canonical: Zero Trust
+  category: Security
+  aliases: [zero trust, zero-standing privilege, least privilege, jit access]
+- canonical: Cloud Networking
+  category: Networking
+  aliases: [cloud networking, vpc, vpn, load balancing, dns, cdn]
+- canonical: Vertex AI
+  category: AI Platform
+  aliases: [vertex ai, vertex, google vertex ai]
+- canonical: Gemini
+  category: AI Platform
+  aliases: [gemini, gemini enterprise, gemini pro, gemini flash, gemini 2.5]
+- canonical: Generative AI
+  category: AI
+  aliases: [generative ai, genai, gen ai, generative artificial intelligence]
+- canonical: Large Language Models
+  category: AI
+  aliases: [llm, llms, large language model, large language models, foundation model]
+- canonical: RAG
+  category: AI
+  aliases: [rag, retrieval augmented generation, retrieval-augmented generation]
+- canonical: Agentic AI
+  category: AI
+  aliases: [agentic ai, ai agents, agents, agent harness, agent development kit, adk]
+- canonical: Prompt Engineering
+  category: AI
+  aliases: [prompt engineering, prompt design, prompt optimization]
+- canonical: AI Infrastructure
+  category: AI Platform
+  aliases: [ai infrastructure, ai platform, ml infrastructure, gpu infrastructure, gpu accelerated]
+- canonical: Ollama
+  category: AI
+  aliases: [ollama]
+- canonical: Open WebUI
+  category: AI
+  aliases: [open webui, open-webui]
+- canonical: Model Context Protocol
+  category: AI
+  aliases: [mcp, model context protocol]
+- canonical: Agent2Agent
+  category: AI
+  aliases: [a2a, agent2agent, agent to agent]
+- canonical: Angular
+  category: Frontend
+  aliases: [angular, angularjs]
+- canonical: React
+  category: Frontend
+  aliases: [react, reactjs, react.js]
+- canonical: FastAPI
+  category: Backend
+  aliases: [fastapi, fast api]
+- canonical: PostgreSQL
+  category: Databases
+  aliases: [postgresql, postgres, postgre sql]
+- canonical: SQL
+  category: Databases
+  aliases: [sql, relational databases, mysql, oracle]
+- canonical: NoSQL
+  category: Databases
+  aliases: [nosql, mongodb, dynamodb, firestore, bigtable]
+- canonical: Spanner
+  category: Databases
+  aliases: [spanner, cloud spanner]
+- canonical: Pub/Sub
+  category: Messaging
+  aliases: [pub/sub, pubsub, cloud pub/sub, messaging, kafka, rabbitmq]
+- canonical: API Design
+  category: Backend
+  aliases: [api design, rest api, restful, grpc, graphql]
+- canonical: Envoy
+  category: Networking
+  aliases: [envoy, envoy proxy]
+- canonical: Consul
+  category: Networking
+  aliases: [consul, hashicorp consul]
+- canonical: OpenStack
+  category: Cloud
+  aliases: [openstack, openstack juno]
+- canonical: Lambda
+  category: Cloud
+  aliases: [lambda, aws lambda]
+- canonical: CloudWatch
+  category: Observability
+  aliases: [cloudwatch, cloud watch]
+- canonical: Engineering Leadership
+  category: Leadership
+  aliases: [engineering leadership, team lead, technical lead, people management, mentoring, manager]
+- canonical: Stakeholder Management
+  category: Leadership
+  aliases: [stakeholder management, stakeholder reviews, business reviews, governance]
+- canonical: Agile
+  category: Delivery
+  aliases: [agile, scrum, kanban, sprint planning]
+- canonical: FinOps
+  category: Cloud
+  aliases: [finops, cost optimization, cost management, cloud cost]
+- canonical: Disaster Recovery
+  category: Reliability
+  aliases: [disaster recovery, high availability, backup, business continuity]
+- canonical: Infrastructure Automation
+  category: Infrastructure as Code
+  aliases: [infrastructure automation, automation, automated workflows, workflow automation]
+- canonical: Security Engineering
+  category: Security
+  aliases: [security engineering, security engineer, security architecture]
+- canonical: Solution Architecture
+  category: Architecture
+  aliases: [solution architecture, solution architect, technical architecture, technical architect]
+- canonical: Cloud Migration
+  category: Cloud
+  aliases: [cloud migration, migration, lift and shift, modernization, modernisation]
+- canonical: DevSecOps
+  category: Security
+  aliases: [devsecops, security automation, policy as code, opa, rego]

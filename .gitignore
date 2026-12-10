@@ -12,7 +12,7 @@ dist/
 node_modules/
 
 # Local candidate cache, database, and generated applications contain personal data.
-data/
+/data/
 generated/
 outputs/
 variants/
