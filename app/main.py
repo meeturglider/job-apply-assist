@@ -48,6 +48,7 @@ from app.oauth import (
     fetch_identity,
     issue_state,
 )
+from app.profile.documents import MAX_FILE_BYTES, ResumeFileError, extract_resume_text
 from app.service import ApplicationService
 from app.workspaces import account_data_dir, build_account_workspace
 
@@ -119,6 +120,15 @@ class ApplicationDetailsRequest(BaseModel):
 class ResumeUploadRequest(BaseModel):
     text: str = Field(min_length=1, max_length=1_000_000)
     filename: str = Field(default="uploaded_resume.md", max_length=200)
+
+
+class ResumeFileRequest(BaseModel):
+    filename: str = Field(min_length=1, max_length=200)
+    # Base64 of a file up to MAX_FILE_BYTES (4 characters per 3 bytes, plus padding).
+    data_base64: str = Field(min_length=4, max_length=(MAX_FILE_BYTES * 4) // 3 + 4)
+
+
+RESUME_EXTRACT_TIMEOUT_SECONDS = 20.0
 
 
 class NoteInput(BaseModel):
@@ -1129,6 +1139,29 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         try:
             profile = workspace.profiles.upload_resume(payload.text, payload.filename)
         except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        summary = workspace.profiles.summary(profile)
+        return {**summary, "profile": summary, "status": workspace.profiles.status()}
+
+    @app.post("/api/profile/resume/file")
+    async def resume_file_upload(request: Request, payload: ResumeFileRequest) -> dict[str, object]:
+        """Upload a PDF, Word, Markdown or text resume; its text is extracted on the server."""
+        workspace = _workspace(request)
+        try:
+            data = base64.b64decode(payload.data_base64, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise HTTPException(status_code=422, detail="The file could not be read.") from exc
+        try:
+            text = await asyncio.wait_for(
+                asyncio.to_thread(extract_resume_text, data, payload.filename),
+                timeout=RESUME_EXTRACT_TIMEOUT_SECONDS,
+            )
+            profile = workspace.profiles.upload_resume(text, payload.filename)
+        except TimeoutError as exc:
+            raise HTTPException(
+                status_code=422, detail="Reading that file took too long. Try a simpler export."
+            ) from exc
+        except (ResumeFileError, ValueError) as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
         summary = workspace.profiles.summary(profile)
         return {**summary, "profile": summary, "status": workspace.profiles.status()}

@@ -144,9 +144,16 @@ and never clicks submit. Keep `SESSION_COOKIE_SECURE=true` for HTTPS tunnel URLs
 In local mode, the app expects `MASTER_RESUME.md` in the working directory. Run commands from
 the repository root so relative paths resolve correctly.
 
-The local-mode UI can temporarily replace that source with an uploaded Markdown/text resume
-and can add up to five public portfolio or LinkedIn URLs to the next analysis. Uploaded
-resumes are stored as `data/profile/resume.md`; **Use master resume** restores `MASTER_RESUME.md`.
+The local-mode UI can temporarily replace that source with an uploaded resume and can add up
+to five public portfolio or LinkedIn URLs to the next analysis. Uploads can be PDF, Word
+(`.docx`), Markdown or text, up to 5 MB (PDFs up to 20 pages); the server extracts the text
+(`POST /api/profile/resume/file`, base64 body). A typical resume layout (Summary, Skills,
+Experience, Education, Certifications headings; "Company — Role" lines with date ranges) is
+rearranged into the `MASTER_RESUME.md` layout without adding or rewording text. Scanned PDFs,
+password-protected PDFs and old `.doc` files are rejected with a reason, and year-only dates
+("2014 – 2019") are kept as written, so those roles do not count toward total years.
+Uploaded resumes are stored as `data/profile/resume.md`; **Use master resume** restores
+`MASTER_RESUME.md`.
 Additional URLs are fetched with the same SSRF controls as job URLs, are attached to that
 application record for reproducibility, and are never treated as persistent source defaults.
 Portal mode uses **Clear resume** instead; the uploaded resume belongs to that account's

@@ -307,24 +307,41 @@ async function refreshProfile() {
   }
 }
 
+const RESUME_FILE_PATTERN = /\.(pdf|docx|md|markdown|txt)$/i;
+const MAX_RESUME_FILE_BYTES = 5_000_000;
+
 function validateResumeFile(file) {
   if (!file) {
-    return { message: "Choose a Markdown or text resume first.", type: "warning" };
+    return { message: "Choose a resume file first.", type: "warning" };
   }
-  if (!/\.(md|markdown|txt)$/i.test(file.name) && !file.type.startsWith("text/")) {
-    return { message: "Only Markdown and text resumes are supported.", type: "error" };
+  if (/\.doc$/i.test(file.name)) {
+    return { message: "Old .doc files are not supported. Save it as .docx or PDF.", type: "error" };
   }
-  if (file.size > 1_000_000) {
-    return { message: "The resume file must be 1 MB or smaller.", type: "error" };
+  if (!RESUME_FILE_PATTERN.test(file.name)) {
+    return { message: "Upload a PDF, Word (.docx), Markdown or text resume.", type: "error" };
+  }
+  if (file.size > MAX_RESUME_FILE_BYTES) {
+    return { message: "The resume file must be 5 MB or smaller.", type: "error" };
   }
   return null;
 }
 
+function bytesToBase64(buffer) {
+  // Chunked so large files do not overflow the argument limit of String.fromCharCode.
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
 async function uploadResumeText(file) {
-  const text = await file.text();
-  return api("/api/profile/resume", {
+  // The server extracts the text, so PDF and Word files work as well as Markdown.
+  const data = bytesToBase64(await file.arrayBuffer());
+  return api("/api/profile/resume/file", {
     method: "POST",
-    body: JSON.stringify({ text, filename: file.name }),
+    body: JSON.stringify({ filename: file.name, data_base64: data }),
   });
 }
 

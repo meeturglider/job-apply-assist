@@ -5,6 +5,7 @@ from pathlib import Path
 
 from app.config import Settings
 from app.models import CandidateProfile
+from app.profile.convert import to_master_markdown
 from app.profile.extras import load_extra_profiles
 from app.profile.master_resume import parse_master_resume_text
 from app.profile.merge import build_profile, merge_profiles, profile_hash
@@ -84,10 +85,14 @@ class ProfileService:
         if len(value.encode("utf-8")) > MAX_RESUME_BYTES:
             raise ValueError("The uploaded resume is too large (1 MB maximum).")
         source = Path(filename).name or "uploaded_resume.md"
+        # Typical resumes (from PDF, Word or plain text) are rearranged into the layout the
+        # parser reads; the saved copy is that rearranged text, never reworded.
+        value = to_master_markdown(value)
         profile = parse_master_resume_text(value, source=source)
         if not profile.identity.name or not (profile.experience or profile.skills):
             raise ValueError(
-                "Could not read a candidate name plus experience or skills from that file."
+                "Could not find your work experience or skills in that file. Check that it "
+                "has headings such as Experience and Skills, or paste it as Markdown."
             )
         self.uploaded_resume_path.parent.mkdir(parents=True, exist_ok=True)
         self.uploaded_resume_path.write_text(value, encoding="utf-8")
