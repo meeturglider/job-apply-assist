@@ -1410,6 +1410,20 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
         return {"application": record.model_dump(mode="json")}
 
+    @app.post("/api/applications/{application_id}/refresh-profile")
+    async def refresh_profile(request: Request, application_id: str) -> dict[str, object]:
+        """Use the current resume for an analysed job (keeps notes), then rescore."""
+        try:
+            record = await _workspace(request).refresh_profile(application_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {
+            "application": {
+                **record.model_dump(mode="json"),
+                "progress_pct": record.progress_pct,
+            }
+        }
+
     @app.post("/api/applications/{application_id}/revalidate")
     async def revalidate(request: Request, application_id: str) -> dict[str, object]:
         try:

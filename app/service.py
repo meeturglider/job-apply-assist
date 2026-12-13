@@ -717,7 +717,35 @@ class ApplicationService:
             error="",
         )
 
-    def start_revalidation(self, application_id: str) -> ApplicationRecord:
+    async def refresh_profile(self, application_id: str) -> ApplicationRecord:
+        """Re-read the current resume for an analysed job, keep its notes, and rescore.
+
+        Each analysis keeps a snapshot of the resume, so later resume edits are otherwise not
+        seen by Regenerate. The resume is loaded before anything changes: if it cannot be read,
+        the job is left as it was.
+        """
+        record = self.store.get(application_id)
+        if record is None:
+            raise ValueError("Application not found.")
+        if record.status not in {"analyzed", "generated"} or not self._exists(
+            application_id, "job.json"
+        ):
+            raise ValueError("Analyze the job before refreshing your resume.")
+        try:
+            profile = await self.profiles.load(extra_urls=record.profile_urls)
+        except FileNotFoundError as exc:
+            raise ValueError(
+                "Your resume could not be found. Upload it, or switch back to the master resume."
+            ) from exc
+        self._write(application_id, "profile.json", profile.model_dump_json(indent=2))
+        logger.info("profile_refreshed", extra={"application_id": application_id})
+        return self.start_revalidation(
+            application_id, message="Rescoring with your latest resume..."
+        )
+
+    def start_revalidation(
+        self, application_id: str, message: str = "Reanalyzing with your evidence notes..."
+    ) -> ApplicationRecord:
         record = self.store.get(application_id)
         if record is None:
             raise ValueError("Application not found.")
@@ -731,7 +759,7 @@ class ApplicationService:
             record,
             status="analyzing",
             stage="notes",
-            message="Reanalyzing with your evidence notes...",
+            message=message,
         )
         task = asyncio.create_task(self._revalidate(application_id))
         self._track(task)

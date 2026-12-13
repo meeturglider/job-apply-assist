@@ -105,3 +105,28 @@ def test_portfolio_can_be_disabled(tmp_path: Path) -> None:
         "Best Performer – Quarterly Award – Cisco Systems",
         "Best Performer – Annual – Cisco Systems",
     ]
+
+
+def test_contact_lines_can_live_in_a_private_file(tmp_path: Path, master_text: str) -> None:
+    from app.profile.master_resume import contact_path_for, parse_master_resume
+
+    with_contact = tmp_path / "with" / "MASTER_RESUME.md"
+    with_contact.parent.mkdir()
+    with_contact.write_text(master_text, encoding="utf-8")
+    full = parse_master_resume(with_contact).identity
+    assert full.email and full.phone
+
+    # The same resume without its email and phone, plus those lines in MASTER_RESUME.contact.md.
+    split = tmp_path / "split" / "MASTER_RESUME.md"
+    split.parent.mkdir()
+    lines = master_text.splitlines(keepends=True)
+    contact = [line for line in lines[:6] if "@" in line]
+    split.write_text("".join(line for line in lines if line not in contact), encoding="utf-8")
+    assert not parse_master_resume(split).identity.email
+    contact_path_for(split).write_text("".join(contact), encoding="utf-8")
+    assert contact_path_for(split).name == "MASTER_RESUME.contact.md"
+    assert parse_master_resume(split).identity == full
+
+    gitignore = (Path(__file__).parents[1] / ".gitignore").read_text(encoding="utf-8")
+    assert "*.contact.md" in gitignore
+    assert "\n/MASTER_RESUME.md\n" not in gitignore

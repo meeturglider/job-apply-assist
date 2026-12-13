@@ -343,11 +343,27 @@ def _parse_projects(lines: list[str], *, default_context: str = "") -> list[Proj
     return projects
 
 
+def contact_path_for(path: Path) -> Path:
+    """The private file beside a resume that holds its contact lines, e.g. MASTER_RESUME.contact.md.
+
+    It lets the resume itself be committed to a public repository while the email address and
+    phone number stay local. Its lines are read as if they were in the resume's header.
+    """
+    return path.with_name(f"{path.stem}.contact{path.suffix}")
+
+
+def _contact_lines(path: Path) -> list[str]:
+    contact = contact_path_for(path)
+    if not contact.is_file():
+        return []
+    return [line for line in contact.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
 def parse_master_resume(path: Path) -> CandidateProfile:
     text = path.read_text(encoding="utf-8")
     sections = _split_sections(text)
     preamble = sections.get("_preamble", [])
-    identity = _extract_identity(preamble)
+    identity = _extract_identity([*preamble, *_contact_lines(path)])
 
     experience = _parse_experience(sections.get("professional experience", []))
     skill_groups = _parse_skills(sections.get("core skills", []))

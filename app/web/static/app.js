@@ -705,6 +705,28 @@ function noteEditor(target) {
   return wrapper;
 }
 
+async function refreshResumeEvidence() {
+  if (!state.currentId || state.revalidating) return;
+  state.revalidating = true;
+  const button = $("refresh-resume-button");
+  button.disabled = true;
+  button.textContent = "Reading your resume...";
+  try {
+    await api(`/api/applications/${state.currentId}/refresh-profile`, {
+      method: "POST",
+      body: "{}",
+    });
+    showProgress("revalidation", "Rescoring with your latest resume...");
+    stopPolling();
+    poll();
+  } catch (error) {
+    state.revalidating = false;
+    showNotice(error.message, "error");
+    button.disabled = false;
+    button.textContent = "Use my latest resume";
+  }
+}
+
 async function revalidateNotes() {
   if (!state.currentId || state.revalidating) return;
   state.revalidating = true;
@@ -876,6 +898,10 @@ function renderAnalysis(detail) {
   revalidate.hidden = !pending;
   revalidate.disabled = false;
   revalidate.textContent = "Reanalyze notes";
+  const refresh = $("refresh-resume-button");
+  refresh.hidden = !["analyzed", "generated"].includes(record.status);
+  refresh.disabled = false;
+  refresh.textContent = "Use my latest resume";
 }
 
 function renderApplyWorkflow(detail) {
@@ -2646,6 +2672,7 @@ $("generate-button").addEventListener("click", generateResume);
 $("edit-resume-button").addEventListener("click", toggleResumeEditor);
 $("resume-editor").addEventListener("input", syncResumeDraftFromEditor);
 $("revalidate-button").addEventListener("click", revalidateNotes);
+$("refresh-resume-button").addEventListener("click", refreshResumeEvidence);
 $("refresh-profile").addEventListener("click", refreshProfile);
 $("upload-resume").addEventListener("click", uploadResume);
 $("resume-file").addEventListener("change", () => {

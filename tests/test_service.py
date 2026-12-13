@@ -111,3 +111,54 @@ async def test_failed_run_is_retried_in_place(tmp_path: Path, master_text: str) 
     service._update(analyzed, status="error", message="Generation failed.")
     with pytest.raises(ValueError, match="failed runs"):
         service.start_analysis(text=JD, application_id=failed.id)
+
+
+async def test_use_my_latest_resume_picks_up_resume_edits(tmp_path: Path, master_text: str) -> None:
+    master = tmp_path / "MASTER_RESUME.md"
+    master.write_text(master_text, encoding="utf-8")
+    service = ApplicationService(
+        Settings(
+            llm_provider="none",
+            master_resume_path=master,
+            portfolio_base_url="http://127.0.0.1:9",
+            data_dir=tmp_path / "data",
+            ollama_timeout_seconds=1,
+        )
+    )
+    record = service.start_analysis(text=JD)
+    assert await _wait(service, record.id) == "analyzed"
+    service.save_notes(record.id, [{"target": "Go", "text": "Wrote Go services at Example Corp."}])
+
+    # The analysis keeps a snapshot of the resume, so a later edit is not seen until refreshed.
+    master.write_text(master_text.replace("- Jenkins", "- Zyrtek Deploy"), encoding="utf-8")
+    assert "Zyrtek Deploy" not in service._read_text(record.id, "profile.json")
+
+    await service.refresh_profile(record.id)
+    assert await _wait(service, record.id) == "analyzed"
+    assert "Zyrtek Deploy" in service._read_text(record.id, "profile.json")
+    refreshed = service.get(record.id)
+    assert refreshed is not None
+    assert [note.target for note in refreshed.notes] == ["Go"]
+
+
+async def test_use_my_latest_resume_leaves_the_job_alone_without_a_resume(
+    tmp_path: Path, master_text: str
+) -> None:
+    master = tmp_path / "MASTER_RESUME.md"
+    master.write_text(master_text, encoding="utf-8")
+    service = ApplicationService(
+        Settings(
+            llm_provider="none",
+            master_resume_path=master,
+            portfolio_base_url="http://127.0.0.1:9",
+            data_dir=tmp_path / "data",
+            ollama_timeout_seconds=1,
+        )
+    )
+    record = service.start_analysis(text=JD)
+    assert await _wait(service, record.id) == "analyzed"
+    master.unlink()
+    with pytest.raises(ValueError, match="could not be found"):
+        await service.refresh_profile(record.id)
+    unchanged = service.get(record.id)
+    assert unchanged is not None and unchanged.status == "analyzed"

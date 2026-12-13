@@ -144,6 +144,11 @@ and never clicks submit. Keep `SESSION_COOKIE_SECURE=true` for HTTPS tunnel URLs
 In local mode, the app expects `MASTER_RESUME.md` in the working directory. Run commands from
 the repository root so relative paths resolve correctly.
 
+Contact lines can live in a file beside the resume, `MASTER_RESUME.contact.md` (any
+`*.contact.md` is git-ignored), for example the `📧` email and `📞` phone lines. The app reads
+them as part of the resume header, so the resume itself can be committed to a public repository
+without your email address or phone number.
+
 The local-mode UI can temporarily replace that source with an uploaded resume and can add up
 to five public portfolio or LinkedIn URLs to the next analysis. Uploads can be PDF, Word
 (`.docx`), Markdown or text, up to 5 MB (PDFs up to 20 pages); the server extracts the text

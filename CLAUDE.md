@@ -26,7 +26,9 @@ All four checks must pass before a commit; CI (`.github/workflows/ci.yml`) runs 
 ## Rules
 
 - `/data/`, `.env` and generated output contain personal data: never commit or print them.
-  `MASTER_RESUME.md` is also personal; don't paste its contents into tools or external services.
+  `MASTER_RESUME.md` is tracked in this public repo, so it must never contain an email address or
+  phone number: those live in the ignored `MASTER_RESUME.contact.md`, which is never committed or
+  printed. Don't paste the resume into external services.
 - Generated resume text must stay grounded in the candidate's evidence; don't add claims the
   source doesn't support.
 - Portal mode is for invited users: keep `INVITE_EMAILS` and the startup guard in
