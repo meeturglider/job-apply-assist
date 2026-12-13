@@ -180,6 +180,11 @@ textarea {
   padding: 22px 26px 60px;
 }
 
+#analyze-button.attention {
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.55);
+  transition: box-shadow 200ms ease;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;

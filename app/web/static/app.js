@@ -722,25 +722,18 @@ function renderProvenance(detail) {
 function renderDetail(detail) {
   state.detail = detail;
   const record = detail.record;
+  const role = [record.role, record.company].filter(Boolean).join(" at ") || "This job";
   if (record.status === "draft") {
-    $("job-url").value = record.source_url || "";
-    $("job-company").value = record.company || "";
-    $("job-role").value = record.role || "";
-    $("progress-card").hidden = true;
-    $("result").hidden = true;
-    $("empty-state").hidden = false;
-    showNotice("Draft session loaded. Add the job description and analyze to build documents.", "success");
+    loadJobIntoForm(record, `${role} is ready in the Analyze form. Click Analyze match to start.`);
     return;
   }
-  if (record.status === "needs_paste") {
-    showNotice(
-      record.message || "This job site needs the description pasted manually.",
+  if (record.status === "needs_paste" || (record.status === "error" && !detail.analysis)) {
+    const reason = record.message || "The last run could not read this job.";
+    loadJobIntoForm(
+      record,
+      `${role}: ${reason} Click Analyze match to try again, or paste the description first.`,
       "warning",
     );
-    $("progress-card").hidden = true;
-    $("result").hidden = true;
-    $("empty-state").hidden = false;
-    $("job-text").focus();
     return;
   }
   if (record.status === "error") {
@@ -1584,6 +1577,32 @@ function setFormError(message) {
   error.textContent = message || "";
 }
 
+const RETRYABLE_STATUSES = ["draft", "needs_paste", "error"];
+
+function retryableApplicationId() {
+  const record = state.detail?.record;
+  if (!record || !RETRYABLE_STATUSES.includes(record.status) || state.detail?.analysis) return "";
+  return record.id;
+}
+
+function loadJobIntoForm(record, message, type = "success") {
+  // Not yet analysed: put the job in the Analyze form and make the next step obvious.
+  $("job-url").value = record.source_url || "";
+  $("job-company").value = record.company || "";
+  $("job-role").value = record.role || "";
+  setFormError("");
+  $("progress-card").hidden = true;
+  $("result").hidden = true;
+  $("empty-state").hidden = false;
+  showNotice(message, type);
+  const form = $("analyze-form");
+  form.scrollIntoView({ behavior: "smooth", block: "center" });
+  const button = $("analyze-button");
+  button.focus({ preventScroll: true });
+  button.classList.add("attention");
+  window.setTimeout(() => button.classList.remove("attention"), 2400);
+}
+
 async function submitAnalysis(event) {
   event.preventDefault();
   setFormError("");
@@ -1610,8 +1629,7 @@ async function submitAnalysis(event) {
         company: $("job-company").value.trim(),
         role: $("job-role").value.trim(),
         profile_urls: profileUrls(),
-        application_id:
-          state.detail?.record?.status === "draft" ? state.detail.record.id : "",
+        application_id: retryableApplicationId(),
       }),
     });
     state.currentId = data.application.id;

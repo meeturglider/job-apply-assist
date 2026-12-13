@@ -82,3 +82,32 @@ async def _wait(
             return record.status
         await asyncio.sleep(0.05)
     raise AssertionError("Timed out waiting for background task.")
+
+
+@pytest.mark.asyncio
+async def test_failed_run_is_retried_in_place(tmp_path: Path, master_text: str) -> None:
+    master = tmp_path / "MASTER_RESUME.md"
+    master.write_text(master_text, encoding="utf-8")
+    service = ApplicationService(
+        Settings(
+            llm_provider="none",
+            master_resume_path=master,
+            portfolio_base_url="http://127.0.0.1:9",
+            data_dir=tmp_path / "data",
+            ollama_timeout_seconds=1,
+        )
+    )
+    failed = service._new_record("Acme", "Platform Engineer", "https://example.com/job", None)
+    service._update(failed, status="needs_paste", message="The page had no text.")
+
+    retried = service.start_analysis(text=JD, application_id=failed.id)
+    assert retried.id == failed.id
+    assert await _wait(service, failed.id) == "analyzed"
+    assert len(service.list()) == 1
+
+    # A finished analysis is not overwritten, even if a later step failed.
+    analyzed = service.get(failed.id)
+    assert analyzed is not None
+    service._update(analyzed, status="error", message="Generation failed.")
+    with pytest.raises(ValueError, match="failed runs"):
+        service.start_analysis(text=JD, application_id=failed.id)

@@ -203,14 +203,17 @@ class ApplicationService:
             record = self.store.get(application_id)
             if record is None:
                 raise ValueError("Application not found.")
-            if record.status != "draft":
-                raise ValueError("Only draft sessions can be analyzed in place.")
+            if not self._can_analyze_in_place(record):
+                raise ValueError("Only drafts and failed runs can be analyzed in place.")
             record = self._update(
                 record,
                 company=company or record.company,
                 role=role or record.role,
                 source_url=url or record.source_url,
                 profile_urls=profile_urls or record.profile_urls,
+                status="queued",
+                stage="queued",
+                message="Queued for analysis.",
             )
         else:
             record = self._new_record(company, role, url, profile_urls)
@@ -226,6 +229,12 @@ class ApplicationService:
         )
         self._track(task)
         return record
+
+    def _can_analyze_in_place(self, record: ApplicationRecord) -> bool:
+        """Drafts, and runs that failed before producing an analysis, can be retried as-is."""
+        if record.status in {"draft", "needs_paste"}:
+            return True
+        return record.status == "error" and not self._exists(record.id, "analysis.json")
 
     def create_manual_draft(
         self,
