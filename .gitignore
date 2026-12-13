@@ -19,3 +19,6 @@ variants/
 
 # Playwright browser cache is outside the repo, but reports can appear here.
 playwright-report/
+
+# Personal master resume: kept locally, never committed.
+/MASTER_RESUME.md
