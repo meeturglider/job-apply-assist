@@ -294,7 +294,7 @@
         </details>
         <details id="privacy">
           <summary><svg class="icon" aria-hidden="true"><use href="#icon-lock-keyhole"></use></svg>Privacy</summary>
-          <p>Local mode writes under <code>data/applications/</code> and <code>data/profile/</code>; portal mode uses <code>data/users/&lt;account_id&gt;</code> and <code>data/accounts.db</code>. Analysis calls the configured Ollama endpoint (default <code>http://localhost:11434</code>; set <code>OLLAMA_BASE_URL</code> for another host); job and profile URLs are fetched by the server. Resume, portfolio and extra-URL evidence stay separate in provenance. There is no self-service delete button yet.</p>
+          <p>Local mode writes under <code>data/applications/</code> and <code>data/profile/</code>; portal mode uses <code>data/users/&lt;account_id&gt;</code> and <code>data/accounts.db</code>. Analysis calls the configured Ollama endpoint (default <code>http://localhost:11434</code>; set <code>OLLAMA_BASE_URL</code> for another host); job and profile URLs are fetched by the server. Resume, portfolio and extra-URL evidence stay separate in provenance. In portal mode, <strong>Account → Delete account</strong> removes your account, resume, history, tokens and saved API key.</p>
         </details>
         <details id="terms">
           <summary><svg class="icon" aria-hidden="true"><use href="#icon-file-check"></use></svg>Terms</summary>
@@ -302,7 +302,7 @@
         </details>
         <details id="contact">
           <summary><svg class="icon" aria-hidden="true"><use href="#icon-briefcase"></use></svg>Contact</summary>
-          <p>No support address is bundled. Contact the operator or administrator of the instance you are using.</p>
+          <p id="contact-text">Contact the operator or administrator of the instance you are using.</p>
         </details>
       </div>
     </section>

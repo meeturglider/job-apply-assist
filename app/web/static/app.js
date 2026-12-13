@@ -2623,6 +2623,17 @@ async function logout({ skipRequest = false } = {}) {
   showAuthPanel();
 }
 
+function renderContact(email) {
+  if (!email) return;
+  const text = $("contact-text");
+  clear(text);
+  text.appendChild(document.createTextNode("Email "));
+  const link = el("a", "", email);
+  link.href = `mailto:${email}`;
+  text.appendChild(link);
+  text.appendChild(document.createTextNode(" with questions, invites or feedback."));
+}
+
 async function boot() {
   const config = await api("/api/auth/config");
   const params = new URLSearchParams(window.location.search);
@@ -2631,6 +2642,7 @@ async function boot() {
   state.oauthProviders = Array.isArray(config.oauth_providers) ? config.oauth_providers : [];
   showConfiguredProviders();
   state.jobsEnabled = Boolean(config.jobs_enabled);
+  renderContact(config.contact_email);
   $("reset-resume").hidden = state.portalMode;
   $("clear-resume").hidden = !state.portalMode;
   $("history-scope").textContent = state.portalMode ? "Your workspace" : "Local only";

@@ -75,6 +75,9 @@ class Settings(BaseSettings):
     # Portal mode only: comma-separated account emails that may use MASTER_RESUME_PATH as their
     # default resume (one person signing in with different providers). Empty means none.
     master_resume_owner: str = ""
+    # Email shown under Contact on the sign-in page. Empty uses the email in MASTER_RESUME_PATH
+    # (or its private MASTER_RESUME.contact.md); "none" shows no address.
+    contact_email: str = ""
     portfolio_enabled: bool = True
     portfolio_base_url: str = "https://hari.is-a.dev"
     portfolio_cache_seconds: int = 3600

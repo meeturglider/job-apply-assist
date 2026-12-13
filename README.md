@@ -329,6 +329,7 @@ See `.env.example`. Key settings:
 | `NLP_CANDIDATE_LIMIT` | `80` | Maximum candidates passed to the review model. |
 | `NLP_THRESHOLD` | `0.4` | GLiNER entity confidence threshold. |
 | `MASTER_RESUME_PATH` | `MASTER_RESUME.md` | Canonical resume source. |
+| `CONTACT_EMAIL` | empty | Email shown under **Contact** on the sign-in page. Empty uses the email in the master resume (or its `MASTER_RESUME.contact.md`); `none` shows no address. |
 | `MASTER_RESUME_OWNER` | empty | Portal mode: comma-separated account emails that get `MASTER_RESUME_PATH` as their default resume and the **Use master resume** button, for example your Google and GitHub sign-in emails. Each sign-in email is a separate account with its own history and tokens. Other accounts never see it. |
 | `LOG_LEVEL` | `INFO` | Application log level. |
 | `SHARED_PASSWORD` | empty | Enables Basic auth when set; any username works. |

@@ -50,6 +50,7 @@ from app.oauth import (
     issue_state,
 )
 from app.profile.documents import MAX_FILE_BYTES, ResumeFileError, extract_resume_text
+from app.profile.master_resume import EMAIL_RE, parse_master_resume
 from app.service import ApplicationService
 from app.workspaces import account_data_dir, build_account_workspace
 
@@ -641,6 +642,24 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         if not portal_mode or accounts is None or sessions is None:
             raise HTTPException(status_code=404, detail="Portal accounts are disabled.")
 
+    def _contact_email() -> str:
+        """The operator's public contact address: CONTACT_EMAIL, else the master resume's email."""
+        configured = active_settings.contact_email.strip()
+        if configured.casefold() in {"none", "off", "false"}:
+            return ""
+        if configured:
+            return configured if EMAIL_RE.fullmatch(configured) else ""
+        path = active_settings.master_resume_path
+        if not path.is_file():
+            return ""
+        try:
+            return parse_master_resume(path).identity.email
+        except Exception:
+            logger.warning("contact_email_unavailable")
+            return ""
+
+    contact_email = _contact_email()
+
     @app.get("/api/auth/config")
     async def auth_config() -> dict[str, object]:
         return {
@@ -648,6 +667,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "allow_registration": active_settings.allow_registration,
             "oauth_providers": enabled_providers(active_settings),
             "jobs_enabled": jobs_enabled(active_settings),
+            "contact_email": contact_email,
         }
 
     def _resolve_oauth_account(identity: Any) -> Any:
