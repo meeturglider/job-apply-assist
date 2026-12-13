@@ -26,13 +26,13 @@ def test_ui_exposes_portal_and_extension_controls() -> None:
     manifest = (root / "extension/manifest.json").read_text(encoding="utf-8")
     target = (root / "extension/target.js").read_text(encoding="utf-8")
     assert "auth-panel" in html
-    assert 'id="provider-panel" hidden' in html
+    assert 'id="provider-panel"' not in html
     assert 'id="provider-options"' not in html
-    assert html.count("data-oauth-provider=") == 8
+    assert html.count("data-oauth-provider=") == 4
     assert 'id="resume-dialog"' in html
     assert "Resume your work" in html
     assert "Start new session" in html
-    assert "Sign up or log in" in html
+    assert "Sign in to your private workspace" in html
     assert 'id="recovery-dialog"' in html
     assert 'id="session-dialog"' in html
     assert 'id="history-add-button"' in html
@@ -78,67 +78,70 @@ def test_landing_page_explains_candidate_benefits() -> None:
     assert 'id="topbar-actions"' in html
     assert html.index('class="topbar"') < html.index('id="topbar-nav"')
     assert 'id="landing-preview"' in html
-    assert 'id="landing-open-auth"' in html
-    assert 'id="landing-cta-note"' in html
-    assert 'id="provider-panel" hidden' in html
-    assert 'id="provider-close"' in html
+    # One sign-in surface: the hero's provider buttons, reached from the nav "Sign in" button.
+    for removed in (
+        'id="landing-open-auth"',
+        'id="landing-cta-note"',
+        'id="provider-panel"',
+        'id="provider-close"',
+        'id="final-open-auth"',
+        'id="hero-starter"',
+        "Ready when you are",
+        "Analyse a job",
+        "Analyse my job match",
+        "Analyse your first job",
+    ):
+        assert removed not in html
     assert "landing-login-link" not in html
     assert "landing-signup-link" not in html
     assert 'class="landing-info-strip"' in html
     assert html.index('class="landing-info-strip"') > html.index('class="landing-hero"')
-    assert html.index('class="landing-ready"') < html.index('class="landing-hero"')
     assert 'id="info-title"' in html
     assert 'id="social-login"' in html
-    assert html.count("data-oauth-provider=") == 8
+    assert html.count("data-oauth-provider=") == 4
     for provider in ("google", "linkedin", "github", "microsoft"):
         assert f'data-oauth-provider="{provider}"' in html
     # Hidden until /api/auth/config reports the provider as configured.
-    assert html.count('hidden data-oauth-provider="') == 8
+    assert html.count('hidden data-oauth-provider="') == 4
     assert "Outlook" not in html
     assert "landing-final-cta" not in html
     assert "landing-footer" not in html
-    assert "Ready when you are" in html
-    assert html.count('id="final-open-auth"') == 1
     assert html.count('class="preview-slide"') == 4
     assert 'id="preview-track"' in html
     assert 'id="preview-prev"' in html
     assert 'id="preview-next"' in html
     assert "Stop guessing your job fit. Start proving it." in html
     assert "Understand how your experience matches a job" in html
-    assert "Analyse my job match" in html
-    assert "Explore how it works" in html
-    assert 'id="hero-job-url"' in html
-    assert 'id="hero-resume-file"' in html
-    assert 'id="hero-submit"' in html
+    assert "See how it works" in html
+    assert html.index('id="social-login"') < html.index('id="landing-preview"')
     assert "Evidence-based analysis" in html
     assert "Transparent scoring" in html
     assert "No fabricated experience" in html
     assert "No auto-submit" in html
     for section in (
-        "features",
         "how-it-works",
         "evidence-not-keywords",
-        "resume-intelligence",
+        "jobscout",
         "privacy",
         "terms",
         "about",
         "contact",
     ):
         assert f'id="{section}"' in html
+    assert 'id="features"' not in html
+    assert 'id="resume-intelligence"' not in html
     for target in (
-        "#features",
         "#how-it-works",
+        "#jobscout",
         "#privacy",
         "#terms",
         "#about",
         "#contact",
     ):
         assert f'href="{target}"' in html
-    assert "Resume version history is roadmap" in html
     assert "OLLAMA_BASE_URL" in html
     assert 'id="nav-sign-in"' not in html
     assert 'id="nav-cta"' in html
-    assert 'id="final-open-auth"' in html
     assert 'id="fresh-jobs"' in html
     assert 'id="fresh-jobs-form"' in html
     assert 'id="fresh-job-query"' in html
@@ -147,17 +150,19 @@ def test_landing_page_explains_candidate_benefits() -> None:
     assert "auth-password" not in html
     assert "auth-mode-toggle" not in html
     assert "New user? Create account" not in html
-    assert "Sign in to your private workspace" not in html
-    assert ">Sign in<" not in html
+    assert 'id="nav-cta" type="button">Sign in</button>' in html
     assert "function openAuthForm" in script
-    assert "function stageLandingInputs" in script
-    assert "function consumeLandingInputs" in script
-    assert "function startLandingAnalysis" in script
-    assert "function landingDefaultNote" in script
+    for removed in (
+        "stageLandingInputs",
+        "consumeLandingInputs",
+        "startLandingAnalysis",
+        "landingDefaultNote",
+        "persistLandingDraft",
+    ):
+        assert removed not in script
     assert "function connectProvider" in script
     assert "function rememberProviderSession" in script
     assert "function readPendingProvider" in script
-    assert "function persistLandingDraft" in script
     assert "function unavailableProviderMessage" in script
     assert "function showConfiguredProviders" in script
     # JobScout integration: token management and links that never start an analysis.
@@ -182,29 +187,25 @@ def test_landing_page_explains_candidate_benefits() -> None:
     assert "state.jobsEnabled = Boolean(config.jobs_enabled)" in script
     assert "/api/jobs/recent?" in script
     assert '"/api/jobs/score"' in script
-    assert '"landing-open-auth").addEventListener' in script
-    assert '"hero-starter").addEventListener' in script
-    assert '"nav-cta").addEventListener' in script
-    assert '"final-open-auth").addEventListener' in script
+    assert '$("nav-cta").addEventListener("click", openAuthForm)' in script
     assert '"preview-prev").addEventListener' in script
     assert '"preview-next").addEventListener' in script
     assert '"[data-oauth-provider]").forEach' in script
     assert '"hashchange", openHashDetails' in script
-    assert '"provider-close").addEventListener' in script
-    assert "{ expand: true }" in script
+    assert "expand" not in script
     assert ".topbar-nav" in styles
     assert ".topbar-actions" in styles
     assert ".social-login" in styles
     assert ".social-button" in styles
-    assert ".provider-panel" in styles
-    assert ".provider-button" in styles
-    assert ".provider-note" in styles
+    assert ".provider-panel" not in styles
+    assert ".provider-button" not in styles
+    assert ".social-note" in styles
     assert ".landing .auth-card" not in styles
     assert ".landing-nav" not in styles
     assert ".landing-info-strip" in styles
-    assert ".landing-ready" in styles
+    assert ".landing-ready" not in styles
     assert ".landing-hero" in styles
-    assert ".landing-features" in styles
+    assert ".landing-features" not in styles
     assert ".fresh-jobs" in styles
     assert ".fresh-job" in styles
     assert ".fresh-job-main" in styles

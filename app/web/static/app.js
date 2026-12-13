@@ -17,8 +17,6 @@ const state = {
   accountEmail: "",
   needsRecoveryCode: false,
   sessionDialogSource: "history",
-  pendingLandingJobUrl: "",
-  pendingLandingResumeFile: null,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -31,7 +29,6 @@ const OAUTH_PROVIDER_LABELS = {
 };
 const PROVIDER_SESSION_KEY = "job-assist:provider-session";
 const PROVIDER_PENDING_KEY = "job-assist:pending-provider";
-const LANDING_DRAFT_KEY = "job-assist:landing-draft";
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -135,7 +132,7 @@ async function api(path, options = {}) {
   }
   const response = await fetch(path, { headers, ...options });
   if (response.status === 401 && state.portalMode && !path.startsWith("/api/auth/")) {
-    showAuthPanel("Continue with your workspace to resume.", { expand: true });
+    showAuthPanel("Your session ended. Sign in again to continue.");
   }
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
@@ -1779,10 +1776,7 @@ const NO_PROVIDER_NOTE = "No sign-in provider is set up yet; ask the workspace o
 function setProviderNote(message = "") {
   const text =
     message || (state.portalMode && !state.oauthProviders.length ? NO_PROVIDER_NOTE : "");
-  for (const id of ["social-note", "provider-note"]) {
-    const note = $(id);
-    if (note) note.textContent = text;
-  }
+  $("social-note").textContent = text;
 }
 
 function showConfiguredProviders() {
@@ -1815,17 +1809,6 @@ function readPendingProvider() {
   }
 }
 
-async function persistLandingDraft() {
-  const file = state.pendingLandingResumeFile;
-  const draft = {
-    url: state.pendingLandingJobUrl || "",
-    resume: file
-      ? { name: file.name, type: file.type || "text/markdown", text: await file.text() }
-      : null,
-  };
-  sessionStorage.setItem(LANDING_DRAFT_KEY, JSON.stringify(draft));
-}
-
 function unavailableProviderMessage(label) {
   const others = state.oauthProviders.map((name) => OAUTH_PROVIDER_LABELS[name]).filter(Boolean);
   const fallback = others.length
@@ -1836,7 +1819,7 @@ function unavailableProviderMessage(label) {
 
 async function connectProvider(provider) {
   const label = OAUTH_PROVIDER_LABELS[provider];
-  if (!label || !stageLandingInputs()) return;
+  if (!label) return;
   sessionStorage.setItem(
     PROVIDER_PENDING_KEY,
     JSON.stringify({
@@ -1845,11 +1828,6 @@ async function connectProvider(provider) {
       at: Date.now(),
     }),
   );
-  try {
-    await persistLandingDraft();
-  } catch (_) {
-    setLandingStageNote("Your resume could not be saved for sign-in. Please retry after sign-in.");
-  }
   if (!state.oauthProviders.includes(provider)) {
     setProviderNote(unavailableProviderMessage(label));
     return;
@@ -2008,49 +1986,6 @@ async function createRecoveryCode() {
   }
 }
 
-function landingDefaultNote() {
-  return "Choose a provider to continue.";
-}
-
-function setLandingStageNote(message = "") {
-  const note = $("hero-stage-note");
-  if (note) note.textContent = message;
-}
-
-function stageLandingInputs() {
-  const urlInput = $("hero-job-url");
-  const fileInput = $("hero-resume-file");
-  const url = urlInput ? urlInput.value.trim() : "";
-  const file = fileInput && fileInput.files && fileInput.files[0];
-  if (file) {
-    const invalid = validateResumeFile(file);
-    if (invalid) {
-      setLandingStageNote(invalid.message);
-      return false;
-    }
-  }
-  if (urlInput && url && !urlInput.checkValidity()) {
-    setLandingStageNote("Enter a valid job URL or leave it blank.");
-    return false;
-  }
-  state.pendingLandingJobUrl = url;
-  state.pendingLandingResumeFile = file || null;
-  setLandingStageNote();
-  const note = $("landing-cta-note");
-  if (note) {
-    if (file && url) note.textContent = `We'll open ${url} and upload ${file.name} once your provider is connected.`;
-    else if (file) note.textContent = `We'll upload ${file.name} once your provider is connected.`;
-    else if (url) note.textContent = `We'll open ${url} once your provider is connected.`;
-    else note.textContent = landingDefaultNote();
-  }
-  return true;
-}
-
-function startLandingAnalysis() {
-  if (!stageLandingInputs()) return;
-  openAuthForm();
-}
-
 function initPreviewCarousel() {
   const track = $("preview-track");
   const slides = Array.from(track.querySelectorAll(".preview-slide"));
@@ -2112,61 +2047,26 @@ function openHashDetails() {
   if (section && section.tagName === "DETAILS") section.open = true;
 }
 
-async function consumeLandingInputs() {
-  let url = state.pendingLandingJobUrl;
-  let file = state.pendingLandingResumeFile;
-  try {
-    const raw = sessionStorage.getItem(LANDING_DRAFT_KEY);
-    if (raw) {
-      const draft = JSON.parse(raw);
-      if (!url && draft?.url) url = draft.url;
-      if (!file && draft?.resume?.text) {
-        file = new File([draft.resume.text], draft.resume.name || "uploaded_resume.md", {
-          type: draft.resume.type || "text/markdown",
-        });
-      }
-    }
-    sessionStorage.removeItem(LANDING_DRAFT_KEY);
-  } catch (_) {
-    sessionStorage.removeItem(LANDING_DRAFT_KEY);
-  }
-  state.pendingLandingJobUrl = "";
-  state.pendingLandingResumeFile = null;
-  if (url) $("job-url").value = url;
-  if (!file) return;
-  try {
-    const profile = await uploadResumeText(file);
-    showNotice(
-      `Resume uploaded from your landing page: ${profile.experience_count} roles, ${profile.skill_count} skills.`,
-      "success",
-    );
-    if (profile.status) updateProfileStatus(profile.status);
-    await refreshHealth();
-  } catch (error) {
-    showNotice(`Could not upload the resume from the landing page: ${error.message}`, "error");
-  }
-}
-
 function setLandingChrome(visible) {
   document.body.classList.toggle("landing-mode", visible);
   $("topbar-nav").hidden = !visible;
   $("topbar-actions").hidden = !visible;
 }
 
-function showAuthPanel(message = "", { expand = false } = {}) {
+function showAuthPanel(message = "") {
   setLandingChrome(true);
   $("auth-panel").hidden = false;
   $("workspace").hidden = true;
   $("status-strip").hidden = true;
-  $("landing-preview").hidden = expand;
-  $("provider-panel").hidden = !expand;
   setProviderNote(message);
 }
 
 function openAuthForm() {
-  showAuthPanel("", { expand: true });
-  $("provider-panel").querySelector(".provider-button").focus({ preventScroll: true });
-  $("provider-panel").scrollIntoView({ behavior: "smooth", block: "center" });
+  // The hero's provider buttons are the only sign-in surface; bring them into view.
+  const panel = $("social-login");
+  panel.scrollIntoView({ behavior: "smooth", block: "center" });
+  const first = panel.querySelector("[data-oauth-provider]:not([hidden])");
+  if (first) first.focus({ preventScroll: true });
 }
 
 function startNewSession() {
@@ -2210,7 +2110,6 @@ async function applySession(data) {
   $("logout-button").hidden = !state.accountEmail;
   $("delete-account-button").hidden = !state.accountEmail;
   startNewSession();
-  await consumeLandingInputs();
   if (state.needsRecoveryCode) {
     showNotice(
       "Create a recovery code from the header so you can reset your password later.",
@@ -2504,7 +2403,6 @@ async function boot() {
   state.oauthProviders = Array.isArray(config.oauth_providers) ? config.oauth_providers : [];
   showConfiguredProviders();
   state.jobsEnabled = Boolean(config.jobs_enabled);
-  $("landing-cta-note").textContent = landingDefaultNote();
   $("reset-resume").hidden = state.portalMode;
   $("clear-resume").hidden = !state.portalMode;
   $("history-scope").textContent = state.portalMode ? "Your workspace" : "Local only";
@@ -2522,7 +2420,7 @@ async function boot() {
   }
   const oauthError = params.get("oauth_error");
   if (oauthError) {
-    showAuthPanel(oauthError, { expand: true });
+    showAuthPanel(oauthError);
     showNotice(oauthError, "error");
     return;
   }
@@ -2557,19 +2455,10 @@ $("tracker-status").addEventListener("change", setTrackerStatus);
 $("add-contact").addEventListener("click", saveContact);
 $("draft-outreach").addEventListener("click", createOutreach);
 $("prefill-form").addEventListener("click", sendPrefill);
-$("landing-open-auth").addEventListener("click", startLandingAnalysis);
-$("nav-cta").addEventListener("click", startLandingAnalysis);
-$("final-open-auth").addEventListener("click", startLandingAnalysis);
+$("nav-cta").addEventListener("click", openAuthForm);
 document.querySelectorAll("[data-oauth-provider]").forEach((button) => {
   button.addEventListener("click", () => connectProvider(button.dataset.oauthProvider));
 });
-$("hero-starter").addEventListener("submit", (event) => {
-  event.preventDefault();
-  startLandingAnalysis();
-});
-$("hero-job-url").addEventListener("input", () => setLandingStageNote());
-$("hero-resume-file").addEventListener("change", () => setLandingStageNote());
-$("provider-close").addEventListener("click", () => showAuthPanel());
 $("fresh-jobs-form").addEventListener("submit", (event) => {
   event.preventDefault();
   searchFreshJobs();

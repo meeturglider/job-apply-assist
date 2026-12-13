@@ -36,15 +36,15 @@
       </div>
     </div>
     <nav class="topbar-nav" id="topbar-nav" aria-label="Landing navigation" hidden>
-      <a href="#features">Features</a>
       <a href="#how-it-works">How it works</a>
+      <a href="#jobscout">JobScout</a>
       <a href="#about">About</a>
       <a href="#privacy">Privacy</a>
       <a href="#terms">Terms</a>
       <a href="#contact">Contact</a>
     </nav>
     <div class="topbar-actions" id="topbar-actions" hidden>
-      <button class="landing-button landing-button-small" id="nav-cta" type="button">Analyse a job</button>
+      <button class="landing-button landing-button-small" id="nav-cta" type="button">Sign in</button>
     </div>
     <div class="status-strip" id="status-strip">
       <span class="pill" id="llm-status">Checking model...</span>
@@ -59,17 +59,6 @@
   </header>
 
   <section class="landing" id="auth-panel" hidden>
-    <section class="landing-ready" aria-labelledby="final-cta-title">
-      <div>
-        <span class="section-kicker">Ready when you are</span>
-        <h2 id="final-cta-title">Your next opportunity deserves more than a keyword match.</h2>
-        <p>Understand your strengths. Identify your gaps. Present your experience with confidence.</p>
-      </div>
-      <button class="landing-button" id="final-open-auth" type="button">
-        Analyse your first job <svg class="icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
-      </button>
-    </section>
-
     <div class="landing-hero" id="top">
       <div class="landing-copy">
         <div class="landing-eyebrow">Evidence-led career intelligence</div>
@@ -79,39 +68,17 @@
           create an evidence-backed resume.
         </p>
 
-        <div class="hero-actions">
-          <button class="landing-button" id="landing-open-auth" type="button">
-            Analyse my job match <svg class="icon" aria-hidden="true"><use href="#icon-arrow-right"></use></svg>
-          </button>
-          <a class="secondary-action" href="#how-it-works">Explore how it works</a>
-        </div>
-
-        <div class="social-login" id="social-login" aria-label="Sign up or log in with a provider">
-          <div class="social-heading">
-            <span class="social-label">Sign up or log in with</span>
-            <p class="social-note" id="social-note" aria-live="polite"></p>
-          </div>
+        <div class="social-login" id="social-login" aria-labelledby="social-label">
+          <span class="social-label" id="social-label">Sign in to your private workspace</span>
           <div class="social-buttons">
-            <button class="social-button" type="button" hidden data-oauth-provider="google"><svg class="icon provider-google" aria-hidden="true"><use href="#icon-google"></use></svg>Google</button>
-            <button class="social-button" type="button" hidden data-oauth-provider="linkedin"><svg class="icon provider-linkedin" aria-hidden="true"><use href="#icon-linkedin"></use></svg>LinkedIn</button>
-            <button class="social-button" type="button" hidden data-oauth-provider="github"><svg class="icon provider-github" aria-hidden="true"><use href="#icon-github"></use></svg>GitHub</button>
-            <button class="social-button" type="button" hidden data-oauth-provider="microsoft"><svg class="icon provider-microsoft" aria-hidden="true"><use href="#icon-microsoft"></use></svg>Microsoft</button>
+            <button class="social-button" type="button" hidden data-oauth-provider="google"><svg class="icon provider-google" aria-hidden="true"><use href="#icon-google"></use></svg>Continue with Google</button>
+            <button class="social-button" type="button" hidden data-oauth-provider="github"><svg class="icon provider-github" aria-hidden="true"><use href="#icon-github"></use></svg>Continue with GitHub</button>
+            <button class="social-button" type="button" hidden data-oauth-provider="linkedin"><svg class="icon provider-linkedin" aria-hidden="true"><use href="#icon-linkedin"></use></svg>Continue with LinkedIn</button>
+            <button class="social-button" type="button" hidden data-oauth-provider="microsoft"><svg class="icon provider-microsoft" aria-hidden="true"><use href="#icon-microsoft"></use></svg>Continue with Microsoft</button>
           </div>
+          <p class="social-note" id="social-note" aria-live="polite"></p>
         </div>
-
-        <form class="hero-starter" id="hero-starter" novalidate>
-          <label class="hero-field">
-            <span>Job description URL</span>
-            <input id="hero-job-url" type="url" placeholder="https://company.com/jobs/role" autocomplete="off">
-          </label>
-          <label class="hero-field hero-file-field">
-            <span>Resume file</span>
-            <input id="hero-resume-file" type="file" accept=".md,.markdown,.txt,text/markdown,text/plain">
-          </label>
-          <button class="landing-button landing-button-quiet" id="hero-submit" type="submit">Start with this role</button>
-        </form>
-        <p class="hero-file-note">Markdown or text resumes are accepted today. PDF and DOCX are generated exports.</p>
-        <p class="hero-stage-note" id="hero-stage-note" aria-live="polite"></p>
+        <a class="secondary-action" href="#how-it-works">See how it works</a>
 
         <ul class="trust-signals" aria-label="Product promises">
           <li>Evidence-based analysis</li>
@@ -222,56 +189,9 @@
               <button class="preview-dot-button" type="button" data-preview-index="3" aria-label="Show tailored resume"></button>
             </div>
           </div>
-          <p class="landing-cta-note" id="landing-cta-note">Choose a provider to continue.</p>
-        </div>
-
-        <div class="provider-panel" id="provider-panel" hidden>
-          <button class="auth-close" id="provider-close" type="button" aria-label="Close provider options">×</button>
-          <div class="provider-heading">
-            <span class="micro">One step to continue</span>
-            <h2 id="provider-title">Sign up or log in</h2>
-            <p class="muted" id="provider-subtitle">Choose a provider to open your private workspace.</p>
-          </div>
-          <div class="provider-options">
-            <button class="provider-button" type="button" hidden data-oauth-provider="google"><svg class="icon provider-google" aria-hidden="true"><use href="#icon-google"></use></svg>Continue with Google</button>
-            <button class="provider-button" type="button" hidden data-oauth-provider="linkedin"><svg class="icon provider-linkedin" aria-hidden="true"><use href="#icon-linkedin"></use></svg>Continue with LinkedIn</button>
-            <button class="provider-button" type="button" hidden data-oauth-provider="github"><svg class="icon provider-github" aria-hidden="true"><use href="#icon-github"></use></svg>Continue with GitHub</button>
-            <button class="provider-button" type="button" hidden data-oauth-provider="microsoft"><svg class="icon provider-microsoft" aria-hidden="true"><use href="#icon-microsoft"></use></svg>Continue with Microsoft</button>
-          </div>
-          <p class="provider-note" id="provider-note" aria-live="polite"></p>
         </div>
       </div>
     </div>
-
-    <section class="landing-section" id="features" aria-labelledby="features-title">
-      <div class="section-heading">
-        <span class="section-kicker">Product capabilities</span>
-        <h2 id="features-title">Four signals, one honest decision.</h2>
-        <p>Every stage stays tied to a real requirement, a real source, or a clearly marked gap.</p>
-      </div>
-      <div class="landing-features">
-        <article class="feature-card">
-          <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-target"></use></svg></span>
-          <h3>Job suitability</h3>
-          <p>Understand fit against actual job requirements.</p>
-        </article>
-        <article class="feature-card">
-          <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-shield-check"></use></svg></span>
-          <h3>Evidence mapping</h3>
-          <p>See which experience supports each requirement.</p>
-        </article>
-        <article class="feature-card">
-          <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-alert-circle"></use></svg></span>
-          <h3>Qualification gaps</h3>
-          <p>Identify missing and partially demonstrated qualifications.</p>
-        </article>
-        <article class="feature-card">
-          <span class="feature-icon"><svg class="icon" aria-hidden="true"><use href="#icon-file-check"></use></svg></span>
-          <h3>Tailored resume</h3>
-          <p>Generate an ATS-readable resume grounded in your experience.</p>
-        </article>
-      </div>
-    </section>
 
     <section class="landing-section" id="how-it-works" aria-labelledby="steps-title">
       <div class="section-heading">
@@ -338,20 +258,33 @@
       </div>
     </section>
 
-    <section class="landing-section" id="resume-intelligence" aria-labelledby="resume-title">
+    <section class="landing-section" id="jobscout" aria-labelledby="jobscout-title">
       <div class="section-heading">
-        <span class="section-kicker">Resume intelligence</span>
-        <h2 id="resume-title">Useful outputs, grounded in your sources.</h2>
+        <span class="section-kicker">Works with JobScout</span>
+        <h2 id="jobscout-title">JobScout finds the roles. Job Apply Assist proves the fit.</h2>
+        <p>JobScout is a job-discovery agent that runs on your own computer. Connect it with an API token and it brings roles into your workspace, so your time goes to the ones worth applying for.</p>
       </div>
-      <ul class="output-list">
-        <li><svg class="icon" aria-hidden="true"><use href="#icon-shield-check"></use></svg><span>ATS readability checks</span></li>
-        <li><svg class="icon" aria-hidden="true"><use href="#icon-alert-circle"></use></svg><span>Missing qualification analysis</span></li>
-        <li><svg class="icon" aria-hidden="true"><use href="#icon-target"></use></svg><span>Resume keyword coverage</span></li>
-        <li><svg class="icon" aria-hidden="true"><use href="#icon-lightbulb"></use></svg><span>Evidence-backed bullet suggestions</span></li>
-        <li><svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg><span>PDF and DOCX generation</span></li>
-        <li><svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg><span>Analysis history<span class="roadmap-tag">Resume version history is roadmap</span></span></li>
-        <li><svg class="icon" aria-hidden="true"><use href="#icon-briefcase"></use></svg><span>Application tracker history</span></li>
-      </ul>
+      <ol class="landing-flow landing-flow-3">
+        <li>
+          <span class="step-number">01</span>
+          <svg class="icon" aria-hidden="true"><use href="#icon-briefcase"></use></svg>
+          <h3>Shares checked roles</h3>
+          <p>Each role arrives with how JobScout checked it: verified, reposted, stale or no longer listed.</p>
+        </li>
+        <li>
+          <span class="step-number">02</span>
+          <svg class="icon" aria-hidden="true"><use href="#icon-target"></use></svg>
+          <h3>Gets a quick fit</h3>
+          <p>A fit score against your resume in seconds, with any missing must-have skills listed.</p>
+        </li>
+        <li>
+          <span class="step-number">03</span>
+          <svg class="icon" aria-hidden="true"><use href="#icon-file-check"></use></svg>
+          <h3>You decide what to analyse</h3>
+          <p>Roles wait in your JobScout panel. Open one to run the full evidence analysis and tailor your resume.</p>
+        </li>
+      </ol>
+      <p class="comparison-note">The token can only add jobs and ask for quick scores. It cannot read your resume, change your account or start an analysis.</p>
     </section>
 
     <section class="landing-section landing-info-section" aria-labelledby="info-title">
