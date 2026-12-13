@@ -402,6 +402,9 @@
         <button class="nav-item" type="button" data-view="history">
           <svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg><span>History</span><span class="nav-count" id="nav-history-count" hidden></span>
         </button>
+        <button class="nav-item" type="button" data-view="tracker">
+          <svg class="icon" aria-hidden="true"><use href="#icon-target"></use></svg><span>Tracker</span><span class="nav-count" id="nav-tracker-count" hidden></span>
+        </button>
         <button class="nav-item" type="button" data-view="jobscout" id="nav-jobscout" hidden>
           <svg class="icon" aria-hidden="true"><use href="#icon-radar"></use></svg><span>JobScout</span><span class="nav-count" id="nav-jobscout-count" hidden></span>
         </button>
@@ -498,6 +501,19 @@
             <div class="muted">No applications yet.</div>
           </div>
         </section>
+      </section>
+
+      <section class="view" data-view-panel="tracker" hidden>
+        <div class="view-heading">
+          <div>
+            <h1>Tracker</h1>
+            <p class="muted">Jobs you're preparing, have applied to, or heard back from. The app never applies for you: once you've applied on the company's site, mark the job <strong>Applied</strong> here or in its Apply panel.</p>
+          </div>
+        </div>
+        <div class="tracker-summary" id="tracker-summary"></div>
+        <div class="tracker-board" id="tracker-board">
+          <div class="muted">No tracked jobs yet. Analyze a job to start tracking it.</div>
+        </div>
       </section>
 
       <section class="view" data-view-panel="jobscout" hidden>
@@ -739,7 +755,11 @@
               <option value="analyzed">Analyzed</option>
               <option value="email_drafted">Email drafted</option>
               <option value="prefilled">Prefilled</option>
-              <option value="submitted">Submitted</option>
+              <option value="submitted">Applied</option>
+              <option value="interviewing">Interviewing</option>
+              <option value="offer">Offer</option>
+              <option value="rejected">Rejected</option>
+              <option value="withdrawn">Withdrawn</option>
             </select>
           </label>
           <div class="field-row">

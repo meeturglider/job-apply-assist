@@ -537,7 +537,38 @@ class AnalysisNote(BaseModel):
     claim_flags: list[str] = Field(default_factory=list)
 
 
-TrackerStatus = Literal["draft", "analyzed", "email_drafted", "prefilled", "submitted"]
+TrackerStatus = Literal[
+    "draft",
+    "analyzed",
+    "email_drafted",
+    "prefilled",
+    "submitted",
+    "interviewing",
+    "offer",
+    "rejected",
+    "withdrawn",
+]
+TRACKER_ORDER: dict[str, int] = {
+    "draft": 0,
+    "analyzed": 1,
+    "email_drafted": 2,
+    "prefilled": 3,
+    "submitted": 4,
+    "interviewing": 5,
+    "offer": 6,
+    "rejected": 7,
+    "withdrawn": 7,
+}
+
+
+class TrackerEvent(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    status: TrackerStatus
+    at: datetime = Field(default_factory=utc_now)
+    manual: bool = False
+
+
 ExternalVerification = Literal["verified", "repost", "stale", "not_found", "unverified"]
 
 
@@ -605,6 +636,7 @@ class ApplicationRecord(BaseModel):
     email_draft: EmailDraft | None = None
     cover_letter: CoverLetter | None = None
     tracker_status: TrackerStatus = "draft"
+    tracker_history: list[TrackerEvent] = Field(default_factory=list)
     prefill_count: int = 0
     external: ExternalJob | None = None
 

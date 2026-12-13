@@ -27,6 +27,7 @@ from app.matching.provenance import attach_analysis_provenance
 from app.matching.scorer import analyze_match
 from app.matching.suggestions import enrich_profile_suggestions
 from app.models import (
+    TRACKER_ORDER,
     AnalysisNote,
     AnalysisResult,
     ApplicationRecord,
@@ -43,6 +44,7 @@ from app.models import (
     PrefillFields,
     QuickFit,
     TailoredResume,
+    TrackerEvent,
     TrackerStatus,
     ValidationReport,
     utc_now,
@@ -69,6 +71,17 @@ logger = logging.getLogger(__name__)
 _EXTERNAL_SCAN_LIMIT = 1000
 _PENDING_QUICK_FIT_SECONDS = 24 * 3600
 _PENDING_QUICK_FIT_LIMIT = 200
+
+
+def _tracker_advance(record: ApplicationRecord, status: TrackerStatus) -> dict[str, object]:
+    """Fields for an automatic tracker step. Automatic steps only move a job forward, so
+    re-running an analysis never pulls a submitted application back to "analyzed"."""
+    if TRACKER_ORDER[status] <= TRACKER_ORDER[record.tracker_status]:
+        return {}
+    return {
+        "tracker_status": status,
+        "tracker_history": [*record.tracker_history, TrackerEvent(status=status)],
+    }
 
 
 def _slug(value: str) -> str:
@@ -560,7 +573,7 @@ class ApplicationService:
                 role=job.title or record.role,
                 profile_hash=ProfileService.hash(profile),
                 contacts=contacts,
-                tracker_status="analyzed",
+                **_tracker_advance(record, "analyzed"),
             )
         except ManualPasteRequired as exc:
             logger.warning(
@@ -1339,7 +1352,7 @@ class ApplicationService:
             record,
             email_draft=draft,
             selected_contact=selected,
-            tracker_status="email_drafted",
+            **_tracker_advance(record, "email_drafted"),
         )
         href = f"mailto:{quote(selected)}?subject={quote(draft.subject)}&body={quote(draft.body)}"
         return {
@@ -1501,7 +1514,14 @@ class ApplicationService:
         record = self.store.get(application_id)
         if record is None:
             raise ValueError("Application not found.")
-        return self._update(record, tracker_status=status)
+        if status == record.tracker_status:
+            return record
+        event = TrackerEvent(status=status, manual=True)
+        return self._update(
+            record,
+            tracker_status=status,
+            tracker_history=[*record.tracker_history, event],
+        )
 
     def prefill_payload(self, application_id: str) -> dict[str, object]:
         record = self.store.get(application_id)
@@ -1531,10 +1551,9 @@ class ApplicationService:
             if self._exists(application_id, "resume.md")
             else ""
         )
-        status = record.tracker_status if record.tracker_status == "submitted" else "prefilled"
         self._update(
             record,
-            tracker_status=status,
+            **_tracker_advance(record, "prefilled"),
             prefill_count=record.prefill_count + 1,
         )
         return {"fields": fields.model_dump(mode="json"), "resume_markdown": markdown}

@@ -72,6 +72,9 @@ def test_ui_exposes_portal_and_extension_controls() -> None:
     assert 'meta[name="job-assist-portal"]' in portal
     assert "JOB_ASSIST_EXTENSION_READY" in portal and "JOB_ASSIST_EXTENSION_READY" in script
     assert "write-cover-letter" in html and "eml-link" in html
+    assert 'data-view-panel="tracker"' in html and 'data-view="tracker"' in html
+    assert '<option value="interviewing">Interviewing</option>' in html
+    assert "function renderTracker" in script and '"tracker"' in script
     assert "X-CSRF-Token" in script
     assert "pruneResumeDrafts" in script
     assert "JOB_ASSIST_PREFILL" in script

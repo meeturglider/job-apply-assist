@@ -103,7 +103,11 @@ The portal UI adds:
 
 - per-session resume upload and profile indicator; selecting a resume file uploads it
   immediately and the indicator tracks that session's workspace;
-- a tracker for draft, analyzed, email drafted, prefilled, and submitted states;
+- a **Tracker** view: a board of every analysed job grouped as Preparing (analyzed, email
+  drafted, prefilled), Applied, Interviewing, Offer and Closed (rejected, withdrawn), with the
+  date of each status change. The app never applies for you, so mark a job Applied after you
+  submit it on the company's site. Analysis, email drafts and prefill move a job forward
+  automatically but never back: only you can move a job to an earlier status;
 - a one-time recovery code shown at registration or generated under **Account**, with a
   **Forgot password?** flow that resets the password without email or SMS;
 - history editing for company, role, and source URL, plus manual draft sessions that can be

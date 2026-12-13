@@ -176,7 +176,7 @@ function hideNotice() {
   $("notice").hidden = true;
 }
 
-const VIEWS = ["analyze", "session", "history", "jobscout", "fresh", "resume", "account"];
+const VIEWS = ["analyze", "session", "history", "tracker", "jobscout", "fresh", "resume", "account"];
 
 function showView(name) {
   const view = VIEWS.includes(name) ? name : "analyze";
@@ -492,9 +492,136 @@ function historyButton(record, onSelect, onEdit) {
   return item;
 }
 
+const TRACKER_LABELS = {
+  draft: "Draft",
+  analyzed: "Analyzed",
+  email_drafted: "Email drafted",
+  prefilled: "Prefilled",
+  submitted: "Applied",
+  interviewing: "Interviewing",
+  offer: "Offer",
+  rejected: "Rejected",
+  withdrawn: "Withdrawn",
+};
+
+const TRACKER_COLUMNS = [
+  { title: "Preparing", statuses: ["analyzed", "email_drafted", "prefilled"] },
+  { title: "Applied", statuses: ["submitted"] },
+  { title: "Interviewing", statuses: ["interviewing"] },
+  { title: "Offer", statuses: ["offer"] },
+  { title: "Closed", statuses: ["rejected", "withdrawn"] },
+];
+
+function trackerStatus(record) {
+  // A job that was analysed but never moved on still counts as being prepared.
+  if (record.tracker_status === "draft" && ["analyzed", "generated"].includes(record.status)) {
+    return "analyzed";
+  }
+  return record.tracker_status || "draft";
+}
+
+function trackerSince(record) {
+  const events = record.tracker_history || [];
+  const latest = [...events].reverse().find((event) => event.status === record.tracker_status);
+  return new Date((latest && latest.at) || record.updated_at);
+}
+
+function shortDate(date) {
+  return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+}
+
+function trackerCard(record) {
+  const status = trackerStatus(record);
+  const card = el("article", "tracker-card");
+  card.classList.toggle("active", record.id === state.currentId);
+  card.appendChild(el("div", "history-title", record.role || "Untitled role"));
+  card.appendChild(el("div", "history-sub", record.company || "Unknown company"));
+  const since = trackerSince(record);
+  const days = Math.floor((Date.now() - since.getTime()) / 86400000);
+  let when = `${TRACKER_LABELS[status]} ${shortDate(since)}`;
+  if (status === "submitted") when += days >= 1 ? ` · ${days} day${days === 1 ? "" : "s"} ago` : " · today";
+  const meta = el("div", "tracker-meta", when);
+  if (record.score) meta.textContent += ` · ${Math.round(record.score)}% match`;
+  card.appendChild(meta);
+  const row = el("div", "tracker-actions");
+  const select = document.createElement("select");
+  select.setAttribute("aria-label", `Status for ${record.role || record.company || "this job"}`);
+  Object.entries(TRACKER_LABELS).forEach(([value, label]) => {
+    if (value === "draft") return;
+    const option = el("option", "", label);
+    option.value = value;
+    select.appendChild(option);
+  });
+  select.value = status;
+  select.addEventListener("change", () => changeTrackerStatus(record.id, select.value));
+  row.appendChild(select);
+  const open = el("button", "ghost-button", "Open");
+  open.type = "button";
+  open.addEventListener("click", () => openApplication(record.id, record.status));
+  row.appendChild(open);
+  if (record.source_url) {
+    const link = el("a", "link-button", "Posting");
+    link.href = record.source_url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    row.appendChild(link);
+  }
+  card.appendChild(row);
+  return card;
+}
+
+function renderTracker(applications) {
+  const tracked = applications.filter((record) => trackerStatus(record) !== "draft");
+  const active = tracked.filter((record) =>
+    ["submitted", "interviewing", "offer"].includes(trackerStatus(record)),
+  );
+  setCount("nav-tracker-count", active.length);
+  const summary = $("tracker-summary");
+  const board = $("tracker-board");
+  clear(summary);
+  clear(board);
+  if (!tracked.length) {
+    board.appendChild(el("div", "muted", "No tracked jobs yet. Analyze a job to start tracking it."));
+    return;
+  }
+  TRACKER_COLUMNS.forEach((column) => {
+    const records = tracked
+      .filter((record) => column.statuses.includes(trackerStatus(record)))
+      .sort((a, b) => trackerSince(b) - trackerSince(a));
+    const stat = el("div", "tracker-stat");
+    stat.appendChild(el("strong", "", String(records.length)));
+    stat.appendChild(el("span", "micro", column.title));
+    summary.appendChild(stat);
+    const section = el("section", "tracker-column");
+    section.appendChild(el("h2", "", `${column.title} (${records.length})`));
+    if (!records.length) section.appendChild(el("div", "micro", "Nothing here yet."));
+    records.forEach((record) => section.appendChild(trackerCard(record)));
+    board.appendChild(section);
+  });
+}
+
+async function changeTrackerStatus(applicationId, value) {
+  try {
+    const data = await api(`/api/applications/${applicationId}/tracker`, {
+      method: "PATCH",
+      body: JSON.stringify({ status: value }),
+    });
+    if (state.detail && state.currentId === applicationId) {
+      state.detail.record = data.application;
+      renderApplyWorkflow(state.detail);
+    }
+    showNotice(`Marked as ${TRACKER_LABELS[value] || readable(value)}.`, "success");
+    refreshHistory();
+  } catch (error) {
+    showNotice(error.message, "error");
+    refreshHistory();
+  }
+}
+
 async function refreshHistory(history = null) {
   try {
-    const data = history || (await api("/api/applications"));
+    const data = history || (await api("/api/applications?limit=500"));
+    renderTracker(data.applications);
     pruneResumeDrafts(data.applications.map((record) => record.id));
     const list = $("history");
     clear(list);
@@ -559,7 +686,7 @@ async function saveSessionDetails(event) {
     );
     $("session-dialog").close();
     showNotice(applicationId ? "Session details saved." : "Draft session added.", "success");
-    const history = await api("/api/applications");
+    const history = await api("/api/applications?limit=500");
     refreshHistory(history);
     if (applicationId && applicationId === state.currentId) {
       if (data.application.status === "generating") {
@@ -1927,7 +2054,7 @@ async function setTrackerStatus() {
     });
     state.detail.record = data.application;
     renderApplyWorkflow(state.detail);
-    showNotice(`Tracker status: ${value.replaceAll("_", " ")}.`, "success");
+    showNotice(`Tracker status: ${TRACKER_LABELS[value] || readable(value)}.`, "success");
     refreshHistory();
   } catch (error) {
     showNotice(error.message, "error");
@@ -2337,7 +2464,7 @@ async function applySession(data) {
   refreshHealth();
   const link = takeDeepLink();
   try {
-    const history = await api("/api/applications");
+    const history = await api("/api/applications?limit=500");
     refreshHistory(history);
     refreshIntegration();
     if (link) await applyDeepLink(link);

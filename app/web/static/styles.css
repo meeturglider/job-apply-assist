@@ -44,8 +44,28 @@ body {
 
 button,
 input,
+select,
 textarea {
   font: inherit;
+}
+
+.field select,
+.tracker-actions select {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #0b1322;
+  color: var(--text);
+  padding: 8px 10px;
+  outline: none;
+}
+
+.field select {
+  width: 100%;
+}
+
+.field select:focus,
+.tracker-actions select:focus {
+  border-color: var(--accent);
 }
 
 .topbar {
@@ -2651,4 +2671,78 @@ details.evidence[open] summary::before {
 .cover-letter ul {
   margin: 6px 0 0;
   padding-left: 18px;
+}
+
+.tracker-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.tracker-stat {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.tracker-stat strong {
+  font-size: 1.5rem;
+}
+
+.tracker-board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.tracker-column {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+}
+
+.tracker-column h2 {
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+.tracker-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.tracker-card.active {
+  border-color: var(--accent, #5b8cff);
+}
+
+.tracker-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.tracker-actions select {
+  flex: 1 1 120px;
+  min-width: 0;
+}
+
+.tracker-meta {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+@media (max-width: 1280px) {
+  .tracker-board {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
 }

@@ -12,7 +12,7 @@ from collections import deque
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 from urllib.parse import urlencode, urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -38,7 +38,13 @@ from app.jobs import JobsError, jobs_enabled, search_recent_jobs
 from app.llm import ClaudeClient, LLMError, OllamaClient, anthropic_key_looks_valid, build_llm
 from app.matching.scorer import analyze_match
 from app.model_keys import load_cipher
-from app.models import ExternalJob, ExternalVerification, QuickFit, TailoredResume
+from app.models import (
+    ExternalJob,
+    ExternalVerification,
+    QuickFit,
+    TailoredResume,
+    TrackerStatus,
+)
 from app.oauth import (
     OAUTH_STATE_COOKIE,
     STATE_TTL_SECONDS,
@@ -226,7 +232,7 @@ class CoverLetterEdit(BaseModel):
 
 
 class TrackerRequest(BaseModel):
-    status: Literal["draft", "analyzed", "email_drafted", "prefilled", "submitted"]
+    status: TrackerStatus
 
 
 def _configure_logging(level: str) -> None:
@@ -1360,9 +1366,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         return {"application": record.model_dump(mode="json")}
 
     @app.get("/api/applications")
-    async def applications(request: Request) -> dict[str, object]:
+    async def applications(request: Request, limit: int = 50) -> dict[str, object]:
         records = [
-            record for record in _workspace(request).list() if not _hidden_removed_job(record)
+            record
+            for record in _workspace(request).list(max(1, min(limit, 1000)))
+            if not _hidden_removed_job(record)
         ]
         return {"applications": [record.model_dump(mode="json") for record in records]}
 
