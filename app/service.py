@@ -5,6 +5,7 @@ import hashlib
 import json
 import logging
 import re
+import time
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -33,12 +34,15 @@ from app.models import (
     CandidateProfile,
     ContactCandidate,
     EmailDraft,
+    ExternalJob,
     FinalScore,
     JobDescription,
     PrefillFields,
+    QuickFit,
     TailoredResume,
     TrackerStatus,
     ValidationReport,
+    utc_now,
 )
 from app.profile.memory_service import MemoryProfileService
 from app.profile.notes import apply_notes
@@ -56,6 +60,11 @@ from app.tailoring.selection import merge_experience_entries
 from app.tailoring.validator import validate_resume
 
 logger = logging.getLogger(__name__)
+
+
+_EXTERNAL_SCAN_LIMIT = 1000
+_PENDING_QUICK_FIT_SECONDS = 24 * 3600
+_PENDING_QUICK_FIT_LIMIT = 200
 
 
 def _slug(value: str) -> str:
@@ -88,6 +97,8 @@ class ApplicationService:
         self.artifacts = artifacts or FileArtifactStore(settings.applications_dir)
         self.llm = OllamaClient(settings)
         self._tasks: set[asyncio.Task[None]] = set()
+        # Quick fits scored before their job was pushed, by job URL: (monotonic time, fit).
+        self._pending_quick_fits: dict[str, tuple[float, QuickFit]] = {}
 
     def _new_record(
         self,
@@ -230,6 +241,97 @@ class ApplicationService:
             stage="draft",
             message="Draft session created. Add a job description to analyze it.",
         )
+
+    def find_external(
+        self, source: str, url: str, requisition_id: str = "", company: str = ""
+    ) -> ApplicationRecord | None:
+        """Find a job this integration pushed before, by requisition ID or URL."""
+        req = requisition_id.strip().casefold()
+        firm = company.strip().casefold()
+        for record in self.store.list(_EXTERNAL_SCAN_LIMIT):
+            external = record.external
+            if external is None or external.source != source:
+                continue
+            same_req = bool(req) and external.requisition_id.strip().casefold() == req
+            if same_req and (not firm or record.company.strip().casefold() == firm):
+                return record
+            if url and record.source_url == url:
+                return record
+        return None
+
+    def record_quick_fit(self, url: str, fit: QuickFit) -> ApplicationRecord | None:
+        """Save a quick fit on the pushed job with this URL, or hold it until that job arrives."""
+        if not url:
+            return None
+        for record in self.store.list(_EXTERNAL_SCAN_LIMIT):
+            if record.external is not None and record.source_url == url:
+                external = record.external.model_copy(update={"quick_fit": fit})
+                return self._update(record, external=external)
+        now = time.monotonic()
+        pending = self._pending_quick_fits
+        for key, (stored_at, _) in list(pending.items()):
+            if now - stored_at > _PENDING_QUICK_FIT_SECONDS:
+                pending.pop(key, None)
+        if len(pending) >= _PENDING_QUICK_FIT_LIMIT:
+            pending.pop(min(pending, key=lambda key: pending[key][0]))
+        pending[url] = (now, fit)
+        return None
+
+    def _take_pending_quick_fit(self, url: str) -> QuickFit | None:
+        entry = self._pending_quick_fits.pop(url, None)
+        if entry is None or time.monotonic() - entry[0] > _PENDING_QUICK_FIT_SECONDS:
+            return None
+        return entry[1]
+
+    def list_external(self, source: str = "", limit: int = 100) -> list[ApplicationRecord]:
+        records = [
+            record
+            for record in self.store.list(_EXTERNAL_SCAN_LIMIT)
+            if record.external is not None and (not source or record.external.source == source)
+        ]
+        return records[:limit]
+
+    def upsert_external_job(
+        self, *, url: str, company: str, role: str, external: ExternalJob
+    ) -> tuple[ApplicationRecord, bool]:
+        """Add a pushed job as a draft, or refresh the integration's details on a repeat push.
+
+        A repeat push never overwrites company, role or URL the user has already set, and never
+        touches analysis results or tracker status.
+        """
+        existing = self.find_external(external.source, url, external.requisition_id, company)
+        pending_fit = self._take_pending_quick_fit(url)
+        if existing is not None:
+            assert existing.external is not None
+            refreshed = external.model_copy(
+                update={
+                    "first_seen_at": existing.external.first_seen_at,
+                    "last_seen_at": utc_now(),
+                    "quick_fit": pending_fit or existing.external.quick_fit,
+                }
+            )
+            return (
+                self._update(
+                    existing,
+                    external=refreshed,
+                    company=existing.company or company,
+                    role=existing.role or role,
+                    source_url=existing.source_url or url,
+                ),
+                False,
+            )
+        if pending_fit is not None:
+            external = external.model_copy(update={"quick_fit": pending_fit})
+        record = self._new_record(company, role, url)
+        label = external.source.replace("_", " ").replace("-", " ").title()
+        record = self._update(
+            record,
+            status="draft",
+            stage="draft",
+            message=f"Added by {label}. Open it and click Analyze when you want a full analysis.",
+            external=external,
+        )
+        return record, True
 
     def update_details(
         self,

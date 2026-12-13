@@ -385,6 +385,15 @@ function profileUrls() {
     .filter(Boolean);
 }
 
+const EXTERNAL_SOURCE_LABELS = { jobscout: "JobScout" };
+
+function externalTag(record) {
+  const external = record.external;
+  if (!external) return "";
+  const source = EXTERNAL_SOURCE_LABELS[external.source] || external.source;
+  return external.verification === "unverified" ? source : `${source}: ${external.verification}`;
+}
+
 function historyButton(record, onSelect, onEdit) {
   const item = el("div", "history-item");
   item.classList.toggle("active", record.id === state.currentId);
@@ -392,7 +401,14 @@ function historyButton(record, onSelect, onEdit) {
   select.type = "button";
   const left = el("div");
   left.appendChild(el("div", "history-title", record.role || record.company || "Untitled role"));
-  left.appendChild(el("div", "history-sub", `${record.company || "Unknown company"} · ${record.status}`));
+  const tag = externalTag(record);
+  left.appendChild(
+    el(
+      "div",
+      "history-sub",
+      `${record.company || "Unknown company"} · ${record.status}${tag ? ` · ${tag}` : ""}`,
+    ),
+  );
   select.appendChild(left);
   if (record.score) {
     select.appendChild(el("div", "history-score", `${Math.round(record.score)}%`));
@@ -2190,6 +2206,7 @@ async function applySession(data) {
   email.hidden = !state.accountEmail;
   email.textContent = state.accountEmail;
   $("recovery-code-button").hidden = !state.accountEmail;
+  $("api-tokens-button").hidden = !state.accountEmail;
   $("logout-button").hidden = !state.accountEmail;
   $("delete-account-button").hidden = !state.accountEmail;
   startNewSession();
@@ -2201,12 +2218,234 @@ async function applySession(data) {
     );
   }
   refreshHealth();
+  const link = takeDeepLink();
   try {
     const history = await api("/api/applications");
     refreshHistory(history);
-    showResumeDialog(history.applications);
+    refreshIntegration();
+    if (link) await applyDeepLink(link);
+    else showResumeDialog(history.applications);
   } catch (error) {
     console.error(error);
+  }
+}
+
+const DEEP_LINK_KEY = "job-assist:deep-link";
+const APPLICATION_ID_PATTERN = /^[A-Za-z0-9_-]{1,120}$/;
+
+function isHttpUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch (_) {
+    return false;
+  }
+}
+
+// Links from tools such as JobScout: ?application=<id> opens a saved job, ?job=<url> fills in
+// the job URL. Neither starts an analysis. Kept in sessionStorage so it survives sign-in.
+function stashDeepLink(params) {
+  const application = (params.get("application") || "").trim();
+  const job = (params.get("job") || "").trim();
+  let link = null;
+  if (APPLICATION_ID_PATTERN.test(application)) link = { application };
+  else if (job.length <= 2048 && isHttpUrl(job)) link = { job };
+  if (!link) return;
+  try {
+    sessionStorage.setItem(DEEP_LINK_KEY, JSON.stringify(link));
+  } catch (_) {
+    // Storage unavailable: the link is dropped and the app opens normally.
+  }
+}
+
+function takeDeepLink() {
+  try {
+    const raw = sessionStorage.getItem(DEEP_LINK_KEY);
+    sessionStorage.removeItem(DEEP_LINK_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function applyDeepLink(link) {
+  if (link.application && APPLICATION_ID_PATTERN.test(link.application)) {
+    await openApplication(link.application);
+  } else if (link.job && isHttpUrl(link.job)) {
+    $("job-url").value = link.job;
+    $("job-url").focus();
+    showNotice("Job link filled in. Review it, then click Analyze.", "success");
+  }
+}
+
+function showDialog(dialog) {
+  if (typeof dialog.showModal === "function") dialog.showModal();
+  else dialog.setAttribute("open", "");
+}
+
+async function renderTokens() {
+  const list = $("token-list");
+  clear(list);
+  try {
+    const data = await api("/api/account/tokens");
+    if (!data.tokens.length) {
+      list.appendChild(el("div", "muted", "No tokens yet."));
+      return;
+    }
+    data.tokens.forEach((token) => {
+      const item = el("div", "history-item");
+      const left = el("div");
+      left.appendChild(el("div", "history-title", token.name));
+      const used = token.last_used_at ? `last used ${token.last_used_at.slice(0, 10)}` : "never used";
+      left.appendChild(
+        el("div", "history-sub", `…${token.hint} · created ${token.created_at.slice(0, 10)} · ${used}`),
+      );
+      const revoke = el("button", "history-edit", "Revoke");
+      revoke.type = "button";
+      revoke.addEventListener("click", () => revokeToken(token));
+      item.appendChild(left);
+      item.appendChild(revoke);
+      list.appendChild(item);
+    });
+  } catch (error) {
+    list.appendChild(el("div", "muted", error.message));
+  }
+}
+
+async function openTokenDialog() {
+  $("token-created").hidden = true;
+  $("token-value").textContent = "";
+  showDialog($("token-dialog"));
+  await renderTokens();
+}
+
+async function createToken(event) {
+  event.preventDefault();
+  const name = $("token-name").value.trim();
+  if (!name) {
+    showNotice("Name the token, for example JobScout.", "warning");
+    return;
+  }
+  const button = $("token-create");
+  button.disabled = true;
+  try {
+    const data = await api("/api/account/tokens", {
+      method: "POST",
+      body: JSON.stringify({ name }),
+    });
+    $("token-name").value = "";
+    $("token-value").textContent = data.token;
+    $("token-copy").textContent = "Copy token";
+    $("token-created").hidden = false;
+    await renderTokens();
+  } catch (error) {
+    showNotice(error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function revokeToken(token) {
+  if (!window.confirm(`Revoke "${token.name}"? Tools using it will stop working.`)) return;
+  try {
+    await api(`/api/account/tokens/${encodeURIComponent(token.id)}`, { method: "DELETE" });
+    showNotice(`Token "${token.name}" revoked.`, "success");
+    await renderTokens();
+  } catch (error) {
+    showNotice(error.message, "error");
+  }
+}
+
+function formatWhen(iso) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function readable(value) {
+  return String(value || "").replace(/_/g, " ");
+}
+
+function integrationJobItem(job) {
+  const item = el("div", "history-item");
+  const select = el("button", "history-select");
+  select.type = "button";
+  const left = el("div");
+  left.appendChild(el("div", "history-title", job.role || job.company || "Untitled role"));
+  const facts = [
+    job.company || "Unknown company",
+    readable(job.verification),
+    readable(job.tracker_status),
+    job.posted_at ? `posted ${job.posted_at}` : "",
+  ].filter(Boolean);
+  left.appendChild(el("div", "history-sub", facts.join(" · ")));
+  const quick = job.quick_fit;
+  if (quick && quick.missing_must_have.length) {
+    const gaps = quick.missing_must_have.slice(0, 3).join(", ");
+    const more = quick.missing_must_have.length > 3 ? ` +${quick.missing_must_have.length - 3}` : "";
+    left.appendChild(el("div", "history-sub", `No resume evidence for: ${gaps}${more}`));
+  }
+  if (job.fit_notes) {
+    const notes = job.fit_notes.length > 140 ? `${job.fit_notes.slice(0, 137)}...` : job.fit_notes;
+    left.appendChild(el("div", "history-sub", notes));
+  }
+  select.appendChild(left);
+  // A full analysis score wins; otherwise show the quick (no-LLM) fit, labelled as such.
+  if (job.score) {
+    select.appendChild(el("div", "history-score", `${Math.round(job.score)}%`));
+  } else if (quick) {
+    const badge = el("div", "history-score", `${Math.round(quick.score)}%`);
+    badge.title = `Quick fit (${quick.label}), scored ${formatWhen(quick.scored_at)}. Analyze for the full score.`;
+    select.appendChild(badge);
+    left.appendChild(el("div", "history-sub", "Quick fit, not a full analysis"));
+  }
+  select.title = `Shared ${formatWhen(job.last_seen_at)}`;
+  select.addEventListener("click", () => openApplication(job.id, job.status));
+  item.appendChild(select);
+  return item;
+}
+
+async function refreshIntegration() {
+  const panel = $("integration-panel");
+  if (!state.portalMode || !state.accountEmail) {
+    panel.hidden = true;
+    return;
+  }
+  panel.hidden = false;
+  const status = $("integration-status");
+  const summary = $("integration-summary");
+  const list = $("integration-jobs");
+  try {
+    const data = await api("/api/account/integrations");
+    clear(list);
+    if (!data.token_count) {
+      status.textContent = "Not connected";
+      status.className = "pill warning";
+      summary.textContent = "Create a token under API tokens and give it to JobScout.";
+      return;
+    }
+    if (data.last_used_at) {
+      status.textContent = `Connected · last call ${formatWhen(data.last_used_at)}`;
+      status.className = "pill success";
+    } else {
+      status.textContent = "Waiting for first call";
+      status.className = "pill warning";
+    }
+    summary.textContent = data.jobs_total
+      ? `${data.jobs_total} job${data.jobs_total === 1 ? "" : "s"} shared ` +
+        `(${data.verified_total} verified) · last shared ${formatWhen(data.last_shared_at)}`
+      : "No jobs shared yet. They appear here after JobScout's next scan.";
+    data.recent.forEach((job) => list.appendChild(integrationJobItem(job)));
+  } catch (error) {
+    status.textContent = "Status unavailable";
+    status.className = "pill warning";
+    summary.textContent = error.message;
   }
 }
 
@@ -2243,7 +2482,9 @@ async function logout({ skipRequest = false } = {}) {
   state.accountEmail = "";
   state.needsRecoveryCode = false;
   $("recovery-code-button").hidden = true;
+  $("api-tokens-button").hidden = true;
   $("delete-account-button").hidden = true;
+  $("integration-panel").hidden = true;
   state.currentId = null;
   state.detail = null;
   state.resumeDraft = null;
@@ -2267,13 +2508,16 @@ async function boot() {
   $("reset-resume").hidden = state.portalMode;
   $("clear-resume").hidden = !state.portalMode;
   $("history-scope").textContent = state.portalMode ? "Your workspace" : "Local only";
-  if (params.has("oauth_error") || params.has("oauth")) {
+  stashDeepLink(params);
+  if (["oauth_error", "oauth", "application", "job"].some((key) => params.has(key))) {
     window.history.replaceState({}, "", window.location.pathname);
   }
   if (!state.portalMode) {
     $("status-strip").hidden = false;
     refreshHealth();
     refreshHistory();
+    const link = takeDeepLink();
+    if (link) applyDeepLink(link);
     return;
   }
   const oauthError = params.get("oauth_error");
@@ -2331,6 +2575,21 @@ $("fresh-jobs-form").addEventListener("submit", (event) => {
   searchFreshJobs();
 });
 $("recovery-code-button").addEventListener("click", createRecoveryCode);
+$("api-tokens-button").addEventListener("click", openTokenDialog);
+$("token-dialog-close").addEventListener("click", () => {
+  $("token-dialog").close();
+  refreshIntegration();
+});
+$("integration-refresh").addEventListener("click", refreshIntegration);
+$("token-form").addEventListener("submit", createToken);
+$("token-copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($("token-value").textContent);
+    $("token-copy").textContent = "Copied";
+  } catch (_) {
+    $("token-copy").textContent = "Copy failed";
+  }
+});
 $("recovery-dialog-close").addEventListener("click", () => $("recovery-dialog").close());
 $("recovery-copy").addEventListener("click", async () => {
   const code = $("recovery-dialog-value").textContent;

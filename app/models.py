@@ -524,6 +524,37 @@ class AnalysisNote(BaseModel):
 
 
 TrackerStatus = Literal["draft", "analyzed", "email_drafted", "prefilled", "submitted"]
+ExternalVerification = Literal["verified", "repost", "stale", "not_found", "unverified"]
+
+
+class QuickFit(BaseModel):
+    """The app's own deterministic fit score for a pushed job, saved when the tool asks for it."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    score: float = 0
+    label: str = ""
+    missing_must_have: list[str] = Field(default_factory=list)
+    missing_nice_to_have: list[str] = Field(default_factory=list)
+    scored_at: datetime = Field(default_factory=utc_now)
+
+
+class ExternalJob(BaseModel):
+    """A job pushed by an integration such as JobScout, with that tool's own checks."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    source: str
+    requisition_id: str = ""
+    location: str = ""
+    posted_at: str = ""
+    verification: ExternalVerification = "unverified"
+    verification_note: str = ""
+    checked_url: str = ""
+    fit_notes: str = ""
+    quick_fit: QuickFit | None = None
+    first_seen_at: datetime = Field(default_factory=utc_now)
+    last_seen_at: datetime = Field(default_factory=utc_now)
 
 
 class ApplicationRecord(BaseModel):
@@ -558,6 +589,7 @@ class ApplicationRecord(BaseModel):
     email_draft: EmailDraft | None = None
     tracker_status: TrackerStatus = "draft"
     prefill_count: int = 0
+    external: ExternalJob | None = None
 
     @property
     def progress_pct(self) -> int:

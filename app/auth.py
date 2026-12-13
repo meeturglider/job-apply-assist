@@ -19,6 +19,8 @@ CSRF_HEADER = "x-csrf-token"
 _PBKDF2_ITERATIONS = 200_000
 _RECOVERY_MAX_ATTEMPTS = 5
 _RECOVERY_LOCK_SECONDS = 900
+API_TOKEN_PREFIX = "jaa_"
+MAX_API_TOKENS = 10
 
 
 @dataclass(frozen=True)
@@ -27,6 +29,15 @@ class Account:
     email: str
     created_at: str
     has_recovery_code: bool = False
+
+
+@dataclass(frozen=True)
+class ApiToken:
+    id: str
+    name: str
+    hint: str
+    created_at: str
+    last_used_at: str | None = None
 
 
 @dataclass
@@ -84,6 +95,22 @@ class AccountStore:
                     email TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     PRIMARY KEY (provider, subject),
+                    FOREIGN KEY (account_id) REFERENCES accounts(id)
+                )
+                """
+            )
+            # Integration tokens (for example a local JobScout agent). Only a SHA-256 of the
+            # token is stored; tokens are 32 random bytes, so a fast hash is sufficient.
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS api_tokens (
+                    id TEXT PRIMARY KEY,
+                    account_id TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    token_hash TEXT NOT NULL UNIQUE,
+                    hint TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    last_used_at TEXT,
                     FOREIGN KEY (account_id) REFERENCES accounts(id)
                 )
                 """
@@ -253,8 +280,96 @@ class AccountStore:
     def delete(self, account_id: str) -> bool:
         with self._connect() as connection:
             connection.execute("DELETE FROM oauth_identities WHERE account_id = ?", (account_id,))
+            connection.execute("DELETE FROM api_tokens WHERE account_id = ?", (account_id,))
             cursor = connection.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
         return cursor.rowcount > 0
+
+    @staticmethod
+    def _token_hash(token: str) -> str:
+        return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+    def create_api_token(self, account_id: str, name: str) -> tuple[ApiToken, str] | None:
+        """Create a token and return it with its plaintext, which is never stored."""
+        label = " ".join(name.split())[:60]
+        if not label:
+            return None
+        token = API_TOKEN_PREFIX + secrets.token_urlsafe(32)
+        record = ApiToken(
+            id=secrets.token_urlsafe(9),
+            name=label,
+            hint=token[-4:],
+            created_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        )
+        with self._connect() as connection:
+            count = connection.execute(
+                "SELECT COUNT(*) FROM api_tokens WHERE account_id = ?", (account_id,)
+            ).fetchone()[0]
+            if count >= MAX_API_TOKENS:
+                return None
+            connection.execute(
+                """
+                INSERT INTO api_tokens (id, account_id, name, token_hash, hint, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    record.id,
+                    account_id,
+                    record.name,
+                    self._token_hash(token),
+                    record.hint,
+                    record.created_at,
+                ),
+            )
+        return record, token
+
+    def list_api_tokens(self, account_id: str) -> list[ApiToken]:
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT id, name, hint, created_at, last_used_at
+                FROM api_tokens WHERE account_id = ? ORDER BY created_at
+                """,
+                (account_id,),
+            ).fetchall()
+        return [
+            ApiToken(
+                id=row["id"],
+                name=row["name"],
+                hint=row["hint"],
+                created_at=row["created_at"],
+                last_used_at=row["last_used_at"],
+            )
+            for row in rows
+        ]
+
+    def revoke_api_token(self, account_id: str, token_id: str) -> bool:
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM api_tokens WHERE id = ? AND account_id = ?", (token_id, account_id)
+            )
+        return cursor.rowcount > 0
+
+    def authenticate_api_token(self, token: str) -> Account | None:
+        if not token.startswith(API_TOKEN_PREFIX) or len(token) > 200:
+            return None
+        token_hash = self._token_hash(token)
+        with self._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT a.id, a.email, a.created_at, a.recovery_hash
+                FROM api_tokens AS t
+                JOIN accounts AS a ON a.id = t.account_id
+                WHERE t.token_hash = ?
+                """,
+                (token_hash,),
+            ).fetchone()
+            if row is None:
+                return None
+            connection.execute(
+                "UPDATE api_tokens SET last_used_at = ? WHERE token_hash = ?",
+                (time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), token_hash),
+            )
+        return self._account_from_row(row)
 
     def set_recovery_code(self, account_id: str) -> str:
         recovery_code = self.generate_recovery_code()

@@ -52,6 +52,7 @@
       <button class="ghost-button" id="refresh-profile" type="button">Refresh profile</button>
       <span class="pill" id="account-email" hidden></span>
       <button class="ghost-button" id="recovery-code-button" type="button" hidden>Recovery code</button>
+      <button class="ghost-button" id="api-tokens-button" type="button" hidden>API tokens</button>
       <button class="ghost-button" id="logout-button" type="button" hidden>Sign out</button>
       <button class="ghost-button" id="delete-account-button" type="button" hidden>Delete account</button>
     </div>
@@ -392,6 +393,31 @@
     </div>
   </dialog>
 
+  <dialog class="resume-dialog" id="token-dialog">
+    <div class="panel-heading">
+      <h2>API tokens</h2>
+      <button class="ghost-button" id="token-dialog-close" type="button">Close</button>
+    </div>
+    <p class="muted">A token lets a tool on this computer, such as JobScout, add jobs to your list and get quick fit scores. It cannot read your resume or change your account.</p>
+    <div id="token-list" class="history-list"></div>
+    <form id="token-form">
+      <label class="field">
+        <span>New token name</span>
+        <input id="token-name" type="text" maxlength="60" placeholder="JobScout" autocomplete="off">
+      </label>
+      <div class="dialog-actions">
+        <button class="primary-button" id="token-create" type="submit">Create token</button>
+      </div>
+    </form>
+    <div id="token-created" hidden>
+      <p class="muted">Copy this token now. It will not be shown again.</p>
+      <code class="recovery-code" id="token-value"></code>
+      <div class="dialog-actions">
+        <button class="ghost-button" id="token-copy" type="button">Copy token</button>
+      </div>
+    </div>
+  </dialog>
+
   <dialog class="resume-dialog" id="resume-dialog">
     <div class="panel-heading">
       <h2>Resume your work</h2>
@@ -487,6 +513,16 @@
     </aside>
 
     <section class="content">
+      <section class="panel integration-panel" id="integration-panel" hidden>
+        <div class="panel-heading">
+          <h2>JobScout</h2>
+          <span class="pill" id="integration-status">Checking...</span>
+        </div>
+        <p class="micro field-note" id="integration-summary"></p>
+        <div id="integration-jobs" class="history-list"></div>
+        <button class="ghost-button" id="integration-refresh" type="button">Refresh</button>
+      </section>
+
       <section class="panel fresh-jobs" id="fresh-jobs" hidden>
         <div class="panel-heading">
           <h2>Fresh jobs</h2>

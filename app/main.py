@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -24,6 +24,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.auth import (
     CSRF_HEADER,
+    MAX_API_TOKENS,
     Account,
     AccountStore,
     SessionManager,
@@ -36,7 +37,7 @@ from app.jd.fetcher import FetchError, validate_url
 from app.jobs import JobsError, jobs_enabled, search_recent_jobs
 from app.llm import OllamaClient
 from app.matching.scorer import analyze_match
-from app.models import TailoredResume
+from app.models import ExternalJob, ExternalVerification, QuickFit, TailoredResume
 from app.oauth import (
     OAUTH_STATE_COOKIE,
     STATE_TTL_SECONDS,
@@ -69,6 +70,44 @@ class JobScoreRequest(BaseModel):
     text: str = Field(default="", max_length=100_000)
     company: str = Field(default="", max_length=200)
     role: str = Field(default="", max_length=200)
+
+
+def _http_url(value: str, *, required: bool) -> str:
+    cleaned = value.strip()
+    if not cleaned and not required:
+        return ""
+    parts = urlsplit(cleaned)
+    if parts.scheme not in {"http", "https"} or not parts.netloc:
+        raise ValueError("Must be an http or https URL.")
+    return cleaned
+
+
+class ApiTokenCreateRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+class IntegrationJobRequest(BaseModel):
+    url: str = Field(min_length=1, max_length=2048)
+    company: str = Field(default="", max_length=200)
+    role: str = Field(default="", max_length=200)
+    location: str = Field(default="", max_length=200)
+    posted_at: str = Field(default="", max_length=40)
+    requisition_id: str = Field(default="", max_length=120)
+    verification: ExternalVerification = "unverified"
+    verification_note: str = Field(default="", max_length=1000)
+    checked_url: str = Field(default="", max_length=2048)
+    fit_notes: str = Field(default="", max_length=4000)
+    source: str = Field(default="jobscout", pattern=r"^[a-z0-9_-]{1,40}$")
+
+    @field_validator("url")
+    @classmethod
+    def _valid_url(cls, value: str) -> str:
+        return _http_url(value, required=True)
+
+    @field_validator("checked_url")
+    @classmethod
+    def _valid_checked_url(cls, value: str) -> str:
+        return _http_url(value, required=False)
 
 
 class ApplicationDetailsRequest(BaseModel):
@@ -171,6 +210,25 @@ def _request_id(request: Request) -> str:
     ):
         return candidate
     return uuid.uuid4().hex[:12]
+
+
+INTEGRATION_PREFIX = "/api/integrations/"
+_INTEGRATION_SCORE_FIELDS = (
+    "score",
+    "label",
+    "provisional",
+    "extraction_method",
+    "matched_skills",
+    "partial_skills",
+    "missing_must_have",
+    "missing_nice_to_have",
+    "warnings",
+)
+
+
+def _bearer_token(request: Request) -> str:
+    scheme, _, value = request.headers.get("authorization", "").partition(" ")
+    return value.strip() if scheme.casefold() == "bearer" else ""
 
 
 def _basic_auth_valid(request: Request, password: str) -> bool:
@@ -345,8 +403,11 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         if limit <= 0 or not unsafe or not request.url.path.startswith("/api/"):
             return False
         session = getattr(request.state, "session", None)
+        integration_account = getattr(request.state, "integration_account", None)
         if portal_mode and session is not None:
             key = f"user:{session.user_id}"
+        elif portal_mode and integration_account is not None:
+            key = f"user:{integration_account.id}"
         elif portal_mode:
             key = f"ip:{_client_key(request, active_settings.trust_proxy_headers)}"
         else:
@@ -373,14 +434,36 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             or path.startswith("/static/")
             or path in {"/", "/api/health", "/favicon.ico"}
         )
-        if portal_mode and sessions is not None:
+        # Integration routes take only a bearer token: cookies are ignored there, so a browser
+        # session cannot reach them and a token cannot reach any other route.
+        integration = path.startswith(INTEGRATION_PREFIX)
+        request.state.integration_account = None
+        if portal_mode and accounts is not None and integration:
+            account = accounts.authenticate_api_token(_bearer_token(request))
+            request.state.integration_account = account
+            if account is not None:
+                request.state.principal = account.id
+        elif portal_mode and sessions is not None:
             sessions.prune()
             session = SessionManager.from_request(request, sessions)
             request.state.session = session
             if session is not None:
                 request.state.principal = session.user_id
         password = active_settings.shared_password.strip()
-        if portal_mode and sessions is not None and not auth_free and request.state.session is None:
+        if portal_mode and integration and request.state.integration_account is None:
+            response = _error_response(
+                request,
+                401,
+                "A valid API token is required.",
+                extra_headers={"WWW-Authenticate": "Bearer"},
+            )
+        elif (
+            portal_mode
+            and sessions is not None
+            and not auth_free
+            and not integration
+            and request.state.session is None
+        ):
             response = _error_response(request, 401, "Sign in to continue.")
         elif (
             portal_mode
@@ -790,7 +873,12 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/jobs/score")
     async def score_job(request: Request, payload: JobScoreRequest) -> dict[str, object]:
-        workspace = _workspace(request)
+        return await _quick_score(_workspace(request), payload)
+
+    async def _quick_score(
+        workspace: ApplicationService, payload: JobScoreRequest
+    ) -> dict[str, object]:
+        """Deterministic fit score (no LLM), in seconds, without creating an application."""
         text = payload.text.strip()
         url = payload.url.strip()
         if not text and not url:
@@ -853,6 +941,165 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "matches": [match.model_dump(mode="json") for match in analysis.matches[:12]],
             "warnings": score_warnings + list(job.warnings) + list(analysis.warnings),
         }
+
+    def _require_session(request: Request) -> Any:
+        _require_portal()
+        session = request.state.session
+        if session is None:
+            raise HTTPException(status_code=401, detail="Sign in to continue.")
+        return session
+
+    @app.get("/api/account/tokens")
+    async def list_api_tokens(request: Request) -> dict[str, object]:
+        session = _require_session(request)
+        assert accounts is not None
+        return {"tokens": [asdict(token) for token in accounts.list_api_tokens(session.user_id)]}
+
+    @app.post("/api/account/tokens")
+    async def create_api_token(
+        request: Request, payload: ApiTokenCreateRequest
+    ) -> dict[str, object]:
+        session = _require_session(request)
+        assert accounts is not None
+        created = accounts.create_api_token(session.user_id, payload.name)
+        if created is None:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Name the token, and keep at most {MAX_API_TOKENS} tokens; revoke unused ones.",
+            )
+        record, token = created
+        logger.info("api_token_created", extra={"account_id": session.user_id})
+        return {"token": token, "record": asdict(record)}
+
+    @app.delete("/api/account/tokens/{token_id}")
+    async def revoke_api_token(token_id: str, request: Request) -> dict[str, object]:
+        session = _require_session(request)
+        assert accounts is not None
+        if not accounts.revoke_api_token(session.user_id, token_id):
+            raise HTTPException(status_code=404, detail="Token not found.")
+        logger.info("api_token_revoked", extra={"account_id": session.user_id})
+        return {"ok": True}
+
+    @app.get("/api/account/integrations")
+    async def integration_status(request: Request) -> dict[str, object]:
+        """Signed-in view of what integration tools (JobScout) have done: tokens and jobs."""
+        session = _require_session(request)
+        assert accounts is not None
+        tokens = accounts.list_api_tokens(session.user_id)
+        used = [token.last_used_at for token in tokens if token.last_used_at]
+        records = _workspace(request).list_external(limit=500)
+        records.sort(
+            key=lambda record: (
+                record.external.last_seen_at if record.external else record.updated_at
+            ),
+            reverse=True,
+        )
+        recent = []
+        for record in records[:8]:
+            external = record.external
+            assert external is not None
+            recent.append(
+                {
+                    "id": record.id,
+                    "company": record.company,
+                    "role": record.role,
+                    "url": record.source_url,
+                    "status": record.status,
+                    "tracker_status": record.tracker_status,
+                    "score": record.score,
+                    "source": external.source,
+                    "verification": external.verification,
+                    "verification_note": external.verification_note,
+                    "posted_at": external.posted_at,
+                    "fit_notes": external.fit_notes,
+                    "quick_fit": external.quick_fit.model_dump(mode="json")
+                    if external.quick_fit
+                    else None,
+                    "first_seen_at": external.first_seen_at.isoformat(),
+                    "last_seen_at": external.last_seen_at.isoformat(),
+                }
+            )
+        return {
+            "token_count": len(tokens),
+            "last_used_at": max(used) if used else None,
+            "jobs_total": len(records),
+            "verified_total": sum(
+                1
+                for record in records
+                if record.external and record.external.verification == "verified"
+            ),
+            "last_shared_at": recent[0]["last_seen_at"] if recent else None,
+            "recent": recent,
+        }
+
+    def _integration_workspace(request: Request) -> ApplicationService:
+        _require_portal()
+        account = getattr(request.state, "integration_account", None)
+        if account is None:
+            raise HTTPException(status_code=401, detail="A valid API token is required.")
+        return _account_workspace(account)
+
+    def _integration_job(request: Request, record: Any) -> dict[str, object]:
+        external = record.external
+        return {
+            "id": record.id,
+            "url": record.source_url,
+            "company": record.company,
+            "role": record.role,
+            "status": record.status,
+            "tracker_status": record.tracker_status,
+            "score": record.score,
+            "score_status": record.score_status,
+            "created_at": record.created_at.isoformat(),
+            "updated_at": record.updated_at.isoformat(),
+            "external": external.model_dump(mode="json") if external else None,
+            "open_url": f"{request.base_url}?{urlencode({'application': record.id})}",
+        }
+
+    @app.post(f"{INTEGRATION_PREFIX}v1/jobs")
+    async def integration_push_job(
+        request: Request, payload: IntegrationJobRequest, response: Response
+    ) -> dict[str, object]:
+        workspace = _integration_workspace(request)
+        external = ExternalJob(
+            source=payload.source,
+            requisition_id=payload.requisition_id.strip(),
+            location=payload.location.strip(),
+            posted_at=payload.posted_at.strip(),
+            verification=payload.verification,
+            verification_note=payload.verification_note.strip(),
+            checked_url=payload.checked_url,
+            fit_notes=payload.fit_notes.strip(),
+        )
+        record, created = workspace.upsert_external_job(
+            url=payload.url,
+            company=payload.company.strip(),
+            role=payload.role.strip(),
+            external=external,
+        )
+        response.status_code = 201 if created else 200
+        return {"created": created, "job": _integration_job(request, record)}
+
+    @app.get(f"{INTEGRATION_PREFIX}v1/jobs")
+    async def integration_list_jobs(
+        request: Request, source: str = "", limit: int = 100
+    ) -> dict[str, object]:
+        workspace = _integration_workspace(request)
+        records = workspace.list_external(source.strip(), max(1, min(limit, 500)))
+        return {"jobs": [_integration_job(request, record) for record in records]}
+
+    @app.post(f"{INTEGRATION_PREFIX}v1/jobs/score")
+    async def integration_score_job(
+        request: Request, payload: JobScoreRequest
+    ) -> dict[str, object]:
+        workspace = _integration_workspace(request)
+        result = await _quick_score(workspace, payload)
+        # Only the verdict leaves the app: the full report can quote resume evidence.
+        summary = {key: result[key] for key in _INTEGRATION_SCORE_FIELDS}
+        workspace.record_quick_fit(payload.url.strip(), QuickFit.model_validate(summary))
+        if payload.url.strip():
+            summary["analyze_url"] = f"{request.base_url}?{urlencode({'job': payload.url.strip()})}"
+        return summary
 
     @app.get("/api/health")
     async def health() -> dict[str, object]:

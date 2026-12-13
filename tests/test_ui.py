@@ -160,6 +160,15 @@ def test_landing_page_explains_candidate_benefits() -> None:
     assert "function persistLandingDraft" in script
     assert "function unavailableProviderMessage" in script
     assert "function showConfiguredProviders" in script
+    # JobScout integration: token management and links that never start an analysis.
+    assert 'id="api-tokens-button"' in html
+    assert 'id="token-dialog"' in html
+    assert "function stashDeepLink" in script
+    assert "function applyDeepLink" in script
+    assert "function createToken" in script
+    assert "function revokeToken" in script
+    assert 'id="integration-panel"' in html
+    assert "function refreshIntegration" in script
     assert "state.oauthProviders = Array.isArray(config.oauth_providers)" in script
     assert "/api/auth/oauth/${provider}/start" in script
     assert "function setLandingChrome" in script
