@@ -20,7 +20,7 @@ from app.jd.contacts import extract_contacts
 from app.jd.extractor import JobExtraction, extract_job, manual_job_text
 from app.jd.fetcher import FetchError, ManualPasteRequired, fetch_job_page, fetch_public_text
 from app.jd.oracle_hcm import oracle_hcm_api_url, oracle_hcm_extraction
-from app.llm import OllamaClient
+from app.llm import LLMClient, build_llm
 from app.matching.matcher import literal_keyword_presence
 from app.matching.provenance import attach_analysis_provenance
 from app.matching.scorer import analyze_match
@@ -96,7 +96,7 @@ class ApplicationService:
         self.store = store or ApplicationStore(settings.database_path)
         self.profiles = profiles or ProfileService(settings)
         self.artifacts = artifacts or FileArtifactStore(settings.applications_dir)
-        self.llm = OllamaClient(settings)
+        self.llm: LLMClient = build_llm(settings)
         self._tasks: set[asyncio.Task[None]] = set()
         # Quick fits scored before their job was pushed, by job URL: (monotonic time, fit).
         self._pending_quick_fits: dict[str, tuple[float, QuickFit]] = {}
@@ -123,7 +123,7 @@ class ApplicationService:
             status="queued",
             stage="queued",
             message="Queued for analysis.",
-            model=self.settings.ollama_model,
+            model=self.llm.model_name,
         )
         self.store.save(record)
         logger.info(
@@ -500,7 +500,7 @@ class ApplicationService:
             self._update(
                 record,
                 stage="reviewing",
-                message="Reviewing extracted candidates with the local model...",
+                message="Reviewing extracted candidates with the model...",
             )
             job = await finalize_job_candidates(draft, self.llm)
 
@@ -528,7 +528,7 @@ class ApplicationService:
             self._update(
                 record,
                 stage="suggestions",
-                message="Checking profile suggestions with the local model...",
+                message="Checking profile suggestions with the model...",
             )
             analysis = await enrich_profile_suggestions(job, profile, analysis, self.llm)
             analysis = self._finalize_analysis(analysis, profile)
@@ -923,7 +923,7 @@ class ApplicationService:
             "application_id": application_id,
             "generated_at": datetime.now(UTC).isoformat(),
             "method": method,
-            "model": self.settings.ollama_model,
+            "model": self.llm.model_name,
             "job_title": job.title,
             "company": job.company,
             "score": final_score.value,

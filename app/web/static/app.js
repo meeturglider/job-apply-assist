@@ -200,7 +200,7 @@ function showProgress(mode, message = "Working...") {
         : [
             "Fetch job description",
             "Extract candidates",
-            "Review with local model",
+            "Review with the model",
             "Load profile and match",
             "Finish",
           ];
@@ -2132,6 +2132,7 @@ async function applySession(data) {
   email.hidden = !state.accountEmail;
   email.textContent = state.accountEmail;
   $("recovery-code-button").hidden = !state.accountEmail;
+  $("model-button").hidden = !state.accountEmail;
   $("api-tokens-button").hidden = !state.accountEmail;
   $("logout-button").hidden = !state.accountEmail;
   $("delete-account-button").hidden = !state.accountEmail;
@@ -2276,6 +2277,83 @@ async function revokeToken(token) {
     await api(`/api/account/tokens/${encodeURIComponent(token.id)}`, { method: "DELETE" });
     showNotice(`Token "${token.name}" revoked.`, "success");
     await renderTokens();
+  } catch (error) {
+    showNotice(error.message, "error");
+  }
+}
+
+function modelLabel(model) {
+  if (!model) return "deterministic mode (no model)";
+  return model.provider === "anthropic" ? `Claude (${model.model})` : model.model;
+}
+
+async function renderModel() {
+  const data = await api("/api/account/model");
+  const own = data.own_key;
+  const usingOwn = Boolean(own && own.readable);
+  $("model-current").textContent = usingOwn
+    ? `Analyses run on ${modelLabel(data.active)} with your own key.`
+    : `Analyses run on ${modelLabel(data.default)}, the server default.`;
+  $("model-own").hidden = !own;
+  if (own) {
+    $("model-own-detail").textContent = own.readable
+      ? `…${own.hint} · saved ${own.created_at.slice(0, 10)}`
+      : `…${own.hint} · cannot be read on this server any more; save it again or remove it`;
+  }
+  const form = $("model-form");
+  form.hidden = !data.own_key_supported;
+  $("model-key-label").textContent = own ? "Replace with a new key" : "Anthropic API key";
+  if (!data.own_key_supported && data.own_key_note) {
+    $("model-current").textContent += ` ${data.own_key_note}`;
+  }
+}
+
+async function openModelDialog() {
+  $("model-key").value = "";
+  $("model-current").textContent = "Checking…";
+  showDialog($("model-dialog"));
+  try {
+    await renderModel();
+  } catch (error) {
+    $("model-current").textContent = error.message;
+  }
+}
+
+async function saveModelKey(event) {
+  event.preventDefault();
+  const input = $("model-key");
+  const apiKey = input.value.trim();
+  if (!apiKey) {
+    showNotice("Paste your Anthropic API key first.", "warning");
+    return;
+  }
+  const button = $("model-save");
+  button.disabled = true;
+  button.textContent = "Checking…";
+  try {
+    await api("/api/account/model-key", {
+      method: "PUT",
+      body: JSON.stringify({ api_key: apiKey }),
+    });
+    input.value = "";
+    showNotice("Key saved. New analyses run on Claude.", "success");
+    await renderModel();
+    refreshHealth();
+  } catch (error) {
+    showNotice(error.message, "error");
+  } finally {
+    button.disabled = false;
+    button.textContent = "Check and save";
+  }
+}
+
+async function removeModelKey() {
+  if (!window.confirm("Remove your API key? Analyses go back to the server default.")) return;
+  try {
+    await api("/api/account/model-key", { method: "DELETE" });
+    showNotice("API key removed.", "success");
+    await renderModel();
+    refreshHealth();
   } catch (error) {
     showNotice(error.message, "error");
   }
@@ -2449,6 +2527,7 @@ async function logout({ skipRequest = false } = {}) {
   state.needsRecoveryCode = false;
   $("recovery-code-button").hidden = true;
   $("api-tokens-button").hidden = true;
+  $("model-button").hidden = true;
   $("delete-account-button").hidden = true;
   $("integration-panel").hidden = true;
   state.currentId = null;
@@ -2531,6 +2610,13 @@ $("fresh-jobs-form").addEventListener("submit", (event) => {
 });
 $("recovery-code-button").addEventListener("click", createRecoveryCode);
 $("api-tokens-button").addEventListener("click", openTokenDialog);
+$("model-button").addEventListener("click", openModelDialog);
+$("model-dialog-close").addEventListener("click", () => {
+  $("model-key").value = "";
+  $("model-dialog").close();
+});
+$("model-form").addEventListener("submit", saveModelKey);
+$("model-remove").addEventListener("click", removeModelKey);
 $("token-dialog-close").addEventListener("click", () => {
   $("token-dialog").close();
   refreshIntegration();

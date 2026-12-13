@@ -40,6 +40,14 @@ class ApiToken:
     last_used_at: str | None = None
 
 
+@dataclass(frozen=True)
+class ModelKey:
+    provider: str
+    ciphertext: str
+    hint: str
+    created_at: str
+
+
 @dataclass
 class Session:
     id: str
@@ -111,6 +119,19 @@ class AccountStore:
                     hint TEXT NOT NULL,
                     created_at TEXT NOT NULL,
                     last_used_at TEXT,
+                    FOREIGN KEY (account_id) REFERENCES accounts(id)
+                )
+                """
+            )
+            # A user's own model API key (one per account), encrypted by app.model_keys.
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS model_keys (
+                    account_id TEXT PRIMARY KEY,
+                    provider TEXT NOT NULL,
+                    ciphertext TEXT NOT NULL,
+                    hint TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
                     FOREIGN KEY (account_id) REFERENCES accounts(id)
                 )
                 """
@@ -281,7 +302,50 @@ class AccountStore:
         with self._connect() as connection:
             connection.execute("DELETE FROM oauth_identities WHERE account_id = ?", (account_id,))
             connection.execute("DELETE FROM api_tokens WHERE account_id = ?", (account_id,))
+            connection.execute("DELETE FROM model_keys WHERE account_id = ?", (account_id,))
             cursor = connection.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
+        return cursor.rowcount > 0
+
+    def set_model_key(self, account_id: str, provider: str, ciphertext: str, hint: str) -> ModelKey:
+        record = ModelKey(
+            provider=provider,
+            ciphertext=ciphertext,
+            hint=hint,
+            created_at=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        )
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO model_keys (account_id, provider, ciphertext, hint, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(account_id) DO UPDATE SET provider = excluded.provider,
+                    ciphertext = excluded.ciphertext, hint = excluded.hint,
+                    created_at = excluded.created_at
+                """,
+                (account_id, provider, ciphertext, hint, record.created_at),
+            )
+        return record
+
+    def get_model_key(self, account_id: str) -> ModelKey | None:
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT provider, ciphertext, hint, created_at FROM model_keys WHERE account_id = ?",
+                (account_id,),
+            ).fetchone()
+        if row is None:
+            return None
+        return ModelKey(
+            provider=row["provider"],
+            ciphertext=row["ciphertext"],
+            hint=row["hint"],
+            created_at=row["created_at"],
+        )
+
+    def delete_model_key(self, account_id: str) -> bool:
+        with self._connect() as connection:
+            cursor = connection.execute(
+                "DELETE FROM model_keys WHERE account_id = ?", (account_id,)
+            )
         return cursor.rowcount > 0
 
     @staticmethod

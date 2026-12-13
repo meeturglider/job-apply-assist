@@ -256,7 +256,7 @@ def test_progress_steps_mark_done_and_active_states() -> None:
     assert "const stageMaps = {" in script
     assert "extracting: 1," in script
     assert "reviewing: 2," in script
-    assert ">Review with local model</li>" in html
+    assert ">Review with the model</li>" in html
     assert "notes: 0," in script
     assert "scoring: 1," in script
     assert "suggestions: 2," in script

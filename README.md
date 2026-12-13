@@ -160,6 +160,25 @@ Portal mode uses **Clear resume** instead; the uploaded resume belongs to that a
 workspace. Accounts whose email is listed in `MASTER_RESUME_OWNER` keep **Use master resume**
 and start from `MASTER_RESUME.md` until it uploads a resume.
 
+### Bring your own model (Claude)
+
+In portal mode each user can run analyses on Claude with their own Anthropic API key. Open
+**Model** in the header, paste the key and choose **Check and save**. The app checks the key
+against the Anthropic API before saving it, encrypts it with `MODEL_KEY_ENCRYPTION_KEY` (Fernet)
+and stores it in `data/accounts.db` with the account ID bound into the ciphertext. Only the last
+four characters are ever shown again. **Remove** deletes it, and deleting the account deletes it
+too. Usage is billed to the user's Anthropic account.
+
+Users without a key use the server default (`LLM_PROVIDER`). Without `MODEL_KEY_ENCRYPTION_KEY`
+the dialog explains that personal keys are not enabled and nothing can be saved. If that variable
+changes, saved keys can no longer be read: the dialog says so and the user saves the key again.
+
+Claude requests use `CLAUDE_MODEL` (default `claude-sonnet-5-5`) with structured outputs for every
+JSON step, and the server-side refusal fallback (`server-side-fallback-2026-07-01`,
+`fallbacks: "default"`): if Claude declines a request, the API retries it on a fallback model
+within the same call. Run the app on Claude yourself, outside portal mode, with
+`LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`.
+
 ### Integration API (JobScout and other local agents)
 
 In portal mode, a tool on the same computer can add jobs to your list without signing in through a
@@ -276,7 +295,7 @@ See `.env.example`. Key settings:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `LLM_PROVIDER` | `ollama` | Set to `none` for deterministic-only mode. |
+| `LLM_PROVIDER` | `ollama` | `ollama`, `anthropic` (Claude with `ANTHROPIC_API_KEY`), or `none` for deterministic-only mode. |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Local Ollama endpoint. |
 | `OLLAMA_MODEL` | `qwen3:8b` | Model used for candidate review, suggestions, and tailoring. |
 | `OLLAMA_TIMEOUT_SECONDS` | `600` | Per-request timeout; long resumes need more time. |
@@ -284,6 +303,11 @@ See `.env.example`. Key settings:
 | `OLLAMA_RETRY_BACKOFF_SECONDS` | `1` | Base backoff between LLM retries. |
 | `OLLAMA_NUM_CTX` | `32768` | Context window sent to Ollama; raise for long resumes. |
 | `OLLAMA_MAX_PREDICT` | `8192` | Maximum generated tokens; raise if long JSON is truncated. |
+| `ANTHROPIC_API_KEY` | empty | Server key used when `LLM_PROVIDER=anthropic`. |
+| `CLAUDE_MODEL` | `claude-sonnet-5-5` | Claude model for the server key and users' own keys. |
+| `CLAUDE_EFFORT` | `medium` | Claude effort: `low`, `medium`, `high`, `xhigh` or `max`. |
+| `CLAUDE_TIMEOUT_SECONDS` | `300` | Per-request timeout for Claude. |
+| `MODEL_KEY_ENCRYPTION_KEY` | empty | Fernet key that encrypts users' own API keys; empty disables them. |
 | `NLP_PROVIDER` | `none` | Set to `gliner` after installing `.[nlp]`. |
 | `NLP_MODEL` | `gliner-community/gliner_small-v2.5` | Hugging Face model used by GLiNER. |
 | `NLP_MODEL_PATH` | empty | Local model directory for offline use; overrides `NLP_MODEL`. |

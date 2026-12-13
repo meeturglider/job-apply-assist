@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from app.llm import OllamaClient
+from app.llm import LLMClient
 from app.llm_schemas import LLMResumePlan
 from app.models import (
     AnalysisResult,
@@ -241,7 +241,7 @@ async def build_resume(
     profile: CandidateProfile,
     job: JobDescription,
     analysis: AnalysisResult,
-    llm: OllamaClient,
+    llm: LLMClient,
 ) -> tuple[TailoredResume, ValidationReport, str]:
     if not llm.enabled:
         return _fallback(

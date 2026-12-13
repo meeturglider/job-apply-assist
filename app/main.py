@@ -35,8 +35,9 @@ from app.config import Settings, settings
 from app.jd.analyze import analyze_job
 from app.jd.fetcher import FetchError, validate_url
 from app.jobs import JobsError, jobs_enabled, search_recent_jobs
-from app.llm import OllamaClient
+from app.llm import ClaudeClient, LLMError, OllamaClient, anthropic_key_looks_valid, build_llm
 from app.matching.scorer import analyze_match
+from app.model_keys import load_cipher
 from app.models import ExternalJob, ExternalVerification, QuickFit, TailoredResume
 from app.oauth import (
     OAUTH_STATE_COOKIE,
@@ -85,6 +86,10 @@ def _http_url(value: str, *, required: bool) -> str:
 
 class ApiTokenCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=60)
+
+
+class ModelKeyRequest(BaseModel):
+    api_key: str = Field(min_length=1, max_length=400)
 
 
 class IntegrationJobRequest(BaseModel):
@@ -368,6 +373,16 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
 
     service = None if portal_mode else ApplicationService(active_settings)
     workspaces: dict[str, ApplicationService] = {}
+    model_key_cipher, model_key_problem = load_cipher(active_settings)
+
+    def _own_model_key(account_id: str) -> str | None:
+        """The account's own Anthropic key, decrypted, or None."""
+        if accounts is None or model_key_cipher is None:
+            return None
+        stored = accounts.get_model_key(account_id)
+        if stored is None:
+            return None
+        return model_key_cipher.decrypt(account_id, stored.ciphertext)
 
     def _account_workspace(account: Account) -> ApplicationService:
         workspace = workspaces.get(account.id)
@@ -377,6 +392,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                 account.id,
                 use_master_resume=active_settings.owns_master_resume(account.email),
             )
+            workspace.llm = build_llm(active_settings, _own_model_key(account.id))
             workspaces[account.id] = workspace
         return workspace
 
@@ -397,7 +413,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "service_started",
             extra={
                 "llm_provider": active_settings.llm_provider,
-                "llm_model": active_settings.ollama_model,
+                "llm_model": build_llm(active_settings).model_name,
                 "portal_mode": portal_mode,
             },
         )
@@ -1009,6 +1025,81 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         logger.info("api_token_revoked", extra={"account_id": session.user_id})
         return {"ok": True}
 
+    def _model_status(account_id: str) -> dict[str, object]:
+        assert accounts is not None
+        stored = accounts.get_model_key(account_id)
+        own_key = None
+        if stored is not None:
+            own_key = {
+                "provider": stored.provider,
+                "hint": stored.hint,
+                "created_at": stored.created_at,
+                "readable": _own_model_key(account_id) is not None,
+            }
+        default = build_llm(active_settings)
+        workspace = workspaces.get(account_id)
+        active = workspace.llm if workspace is not None else default
+        return {
+            "own_key_supported": model_key_cipher is not None,
+            "own_key_note": model_key_problem,
+            "own_key": own_key,
+            "own_key_model": active_settings.claude_model,
+            "default": {"provider": default.provider, "model": default.model_name}
+            if default.enabled
+            else None,
+            "active": {"provider": active.provider, "model": active.model_name}
+            if active.enabled
+            else None,
+        }
+
+    @app.get("/api/account/model")
+    async def model_status(request: Request) -> dict[str, object]:
+        session = _require_session(request)
+        return _model_status(session.user_id)
+
+    @app.put("/api/account/model-key")
+    async def save_model_key(request: Request, payload: ModelKeyRequest) -> dict[str, object]:
+        """Save the user's own Anthropic API key after checking it works. Never echoed back."""
+        session = _require_session(request)
+        assert accounts is not None
+        if model_key_cipher is None:
+            raise HTTPException(status_code=503, detail=model_key_problem)
+        api_key = payload.api_key.strip()
+        if not anthropic_key_looks_valid(api_key):
+            raise HTTPException(
+                status_code=422,
+                detail="That does not look like an Anthropic API key (it starts with sk-ant-).",
+            )
+        client = ClaudeClient(active_settings, api_key)
+        try:
+            await client.verify()
+        except LLMError as exc:
+            status = 422 if not exc.retryable else 502
+            raise HTTPException(status_code=status, detail=str(exc)) from exc
+        accounts.set_model_key(
+            session.user_id,
+            "anthropic",
+            model_key_cipher.encrypt(session.user_id, api_key),
+            api_key[-4:],
+        )
+        workspace = workspaces.get(session.user_id)
+        if workspace is not None:
+            workspace.llm = client
+        logger.info("model_key_saved", extra={"account_id": session.user_id})
+        return _model_status(session.user_id)
+
+    @app.delete("/api/account/model-key")
+    async def delete_model_key(request: Request) -> dict[str, object]:
+        session = _require_session(request)
+        assert accounts is not None
+        if not accounts.delete_model_key(session.user_id):
+            raise HTTPException(status_code=404, detail="No API key is saved.")
+        workspace = workspaces.get(session.user_id)
+        if workspace is not None:
+            workspace.llm = build_llm(active_settings)
+        logger.info("model_key_deleted", extra={"account_id": session.user_id})
+        return _model_status(session.user_id)
+
     @app.get("/api/account/integrations")
     async def integration_status(request: Request) -> dict[str, object]:
         """Signed-in view of what integration tools (JobScout) have done: tokens and jobs."""
@@ -1136,12 +1227,18 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         return summary
 
     @app.get("/api/health")
-    async def health() -> dict[str, object]:
-        llm = service.llm if service is not None else OllamaClient(active_settings)
+    async def health(request: Request) -> dict[str, object]:
+        session = getattr(request.state, "session", None)
+        if service is not None:
+            llm = service.llm
+        elif session is not None and session.workspace is not None:
+            llm = session.workspace.llm
+        else:
+            llm = build_llm(active_settings)
         return {
             "ok": True,
-            "llm_provider": active_settings.llm_provider,
-            "llm_model": active_settings.ollama_model,
+            "llm_provider": llm.provider,
+            "llm_model": llm.model_name,
             "llm_available": await llm.available(),
             "profile": service.profiles.status() if service is not None else {},
         }

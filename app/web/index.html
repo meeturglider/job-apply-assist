@@ -49,6 +49,7 @@
       <button class="ghost-button" id="refresh-profile" type="button">Refresh profile</button>
       <span class="pill" id="account-email" hidden></span>
       <button class="ghost-button" id="recovery-code-button" type="button" hidden>Recovery code</button>
+      <button class="ghost-button" id="model-button" type="button" hidden>Model</button>
       <button class="ghost-button" id="api-tokens-button" type="button" hidden>API tokens</button>
       <button class="ghost-button" id="logout-button" type="button" hidden>Sign out</button>
       <button class="ghost-button" id="delete-account-button" type="button" hidden>Delete account</button>
@@ -348,6 +349,33 @@
     </div>
   </dialog>
 
+  <dialog class="resume-dialog" id="model-dialog">
+    <div class="panel-heading">
+      <h2>Model</h2>
+      <button class="ghost-button" id="model-dialog-close" type="button">Close</button>
+    </div>
+    <p class="muted" id="model-current">Checking…</p>
+    <div id="model-own" hidden>
+      <div class="history-item">
+        <div>
+          <div class="history-title">Your Anthropic API key</div>
+          <div class="history-sub" id="model-own-detail"></div>
+        </div>
+        <button class="history-edit" id="model-remove" type="button">Remove</button>
+      </div>
+    </div>
+    <form id="model-form">
+      <p class="muted" id="model-form-note">Use your own Anthropic API key to run analyses on Claude. Usage is billed to your Anthropic account. The key is checked, stored encrypted, and never shown again.</p>
+      <label class="field">
+        <span id="model-key-label">Anthropic API key</span>
+        <input id="model-key" type="password" maxlength="400" placeholder="sk-ant-…" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="dialog-actions">
+        <button class="primary-button" id="model-save" type="submit">Check and save</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog class="resume-dialog" id="resume-dialog">
     <div class="panel-heading">
       <h2>Resume your work</h2>
@@ -511,7 +539,7 @@
         <ol class="progress-steps" id="progress-steps">
           <li>Fetch job description</li>
           <li>Extract candidates</li>
-          <li>Review with local model</li>
+          <li>Review with the model</li>
           <li>Load profile and match</li>
           <li>Finish</li>
         </ol>

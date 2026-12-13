@@ -8,7 +8,7 @@ from typing import Any
 
 from app.config import Settings
 from app.jd.ner import SKILL_LABELS, GlinerExtractor, NerCandidate
-from app.llm import OllamaClient
+from app.llm import LLMClient
 from app.llm_schemas import LLMJobExtraction, LLMJobReview
 from app.matching.dimensions import classify_dimension
 from app.models import JobDescription, Requirement
@@ -612,7 +612,7 @@ def _pick_review_value(value: object, allowed: list[str]) -> str:
     return text if text.casefold() in keys else ""
 
 
-async def finalize_job_candidates(draft: JobDraft, llm: OllamaClient) -> JobDescription:
+async def finalize_job_candidates(draft: JobDraft, llm: LLMClient) -> JobDescription:
     review_data: dict[str, Any] = {}
     warnings = list(draft.warnings)
     fallback_reason = ""
@@ -808,7 +808,7 @@ async def finalize_job_candidates(draft: JobDraft, llm: OllamaClient) -> JobDesc
 
 async def analyze_job(
     text: str,
-    llm: OllamaClient,
+    llm: LLMClient,
     *,
     title: str = "",
     company: str = "",

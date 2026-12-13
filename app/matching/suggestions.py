@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import re
 
-from app.llm import OllamaClient
+from app.llm import LLMClient
 from app.llm_schemas import LLMProfileSuggestions
 from app.matching.matcher import literal_keyword_presence
 from app.models import AnalysisResult, CandidateProfile, JobDescription, KeywordSuggestion
@@ -48,7 +48,7 @@ async def enrich_profile_suggestions(
     job: JobDescription,
     profile: CandidateProfile,
     analysis: AnalysisResult,
-    llm: OllamaClient,
+    llm: LLMClient,
 ) -> AnalysisResult:
     missing = [
         keyword.strip()

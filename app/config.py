@@ -53,6 +53,16 @@ class Settings(BaseSettings):
     ollama_num_ctx: int = Field(default=32768, ge=4096, le=131072)
     ollama_max_predict: int = Field(default=8192, ge=512, le=32768)
 
+    # Claude (LLM_PROVIDER=anthropic, or a portal user's own key).
+    anthropic_api_key: str = ""
+    claude_model: str = "claude-sonnet-5-5"
+    claude_effort: str = Field(default="medium", pattern="^(low|medium|high|xhigh|max)$")
+    claude_timeout_seconds: int = Field(default=300, ge=30, le=900)
+    # Portal mode: a Fernet key that encrypts users' own model API keys at rest. Without it,
+    # users cannot save a key. Generate one with:
+    # python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+    model_key_encryption_key: str = ""
+
     nlp_provider: str = "none"
     nlp_model: str = "gliner-community/gliner_small-v2.5"
     nlp_model_path: str = ""
