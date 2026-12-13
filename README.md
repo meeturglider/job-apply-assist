@@ -116,11 +116,11 @@ The portal UI adds:
 Resumes render on A4 with compact single-column spacing, organized section headings, and page
 break rules that keep titles with their following content.
 
-The front screen offers **Sign up or log in** with Google, LinkedIn, GitHub or Microsoft. There is no
-email/password tile. Each provider signs in with real OAuth once its client ID and secret are
-configured: clicking it navigates to `/api/auth/oauth/<provider>/start`, which redirects to that
-provider's login page. A provider without credentials shows a note naming the providers that are
-set up. Microsoft accepts personal accounts only, because work/school tenants can assert
+The front screen offers **Sign up or log in** with each configured provider. Google, LinkedIn,
+GitHub and Microsoft are supported, and a provider's button appears only once its client ID and
+secret are set; with none set, the screen says so. There is no email/password tile. Clicking a
+provider navigates to `/api/auth/oauth/<provider>/start`, which redirects to that provider's login
+page. Microsoft accepts personal accounts only, because work/school tenants can assert
 unverified emails.
 OAuth callbacks require a verified provider email, create or link the matching portal account,
 then set the same session cookies used by the rest of the workspace.

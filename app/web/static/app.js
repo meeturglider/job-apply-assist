@@ -1758,11 +1758,23 @@ async function clearResume() {
   }
 }
 
+const NO_PROVIDER_NOTE = "No sign-in provider is set up yet; ask the workspace owner.";
+
 function setProviderNote(message = "") {
+  const text =
+    message || (state.portalMode && !state.oauthProviders.length ? NO_PROVIDER_NOTE : "");
   for (const id of ["social-note", "provider-note"]) {
     const note = $(id);
-    if (note) note.textContent = message;
+    if (note) note.textContent = text;
   }
+}
+
+function showConfiguredProviders() {
+  // Buttons start hidden in index.html; only providers with server credentials are shown.
+  document.querySelectorAll("[data-oauth-provider]").forEach((button) => {
+    button.hidden = !state.oauthProviders.includes(button.dataset.oauthProvider);
+  });
+  setProviderNote();
 }
 
 function rememberProviderSession(provider) {
@@ -1802,7 +1814,7 @@ function unavailableProviderMessage(label) {
   const others = state.oauthProviders.map((name) => OAUTH_PROVIDER_LABELS[name]).filter(Boolean);
   const fallback = others.length
     ? `Continue with ${others.join(" or ")} instead.`
-    : "No sign-in provider is set up yet; ask the workspace owner.";
+    : "No other sign-in provider is set up yet; ask the workspace owner.";
   return `${label} sign-in isn't set up on this server yet. ${fallback}`;
 }
 
@@ -2249,6 +2261,7 @@ async function boot() {
   state.portalMode = Boolean(config.portal_mode);
   state.allowRegistration = Boolean(config.allow_registration);
   state.oauthProviders = Array.isArray(config.oauth_providers) ? config.oauth_providers : [];
+  showConfiguredProviders();
   state.jobsEnabled = Boolean(config.jobs_enabled);
   $("landing-cta-note").textContent = landingDefaultNote();
   $("reset-resume").hidden = state.portalMode;

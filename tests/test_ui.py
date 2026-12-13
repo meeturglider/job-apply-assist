@@ -92,6 +92,8 @@ def test_landing_page_explains_candidate_benefits() -> None:
     assert html.count("data-oauth-provider=") == 8
     for provider in ("google", "linkedin", "github", "microsoft"):
         assert f'data-oauth-provider="{provider}"' in html
+    # Hidden until /api/auth/config reports the provider as configured.
+    assert html.count('hidden data-oauth-provider="') == 8
     assert "Outlook" not in html
     assert "landing-final-cta" not in html
     assert "landing-footer" not in html
@@ -157,6 +159,7 @@ def test_landing_page_explains_candidate_benefits() -> None:
     assert "function readPendingProvider" in script
     assert "function persistLandingDraft" in script
     assert "function unavailableProviderMessage" in script
+    assert "function showConfiguredProviders" in script
     assert "state.oauthProviders = Array.isArray(config.oauth_providers)" in script
     assert "/api/auth/oauth/${provider}/start" in script
     assert "function setLandingChrome" in script
