@@ -93,7 +93,7 @@ Access and deletion:
 
 - `INVITE_EMAILS` (comma-separated) limits new accounts, by password or OAuth, to those
   addresses. Existing accounts keep working. `ALLOW_REGISTRATION=false` closes sign-up entirely.
-- **Delete account** in the header removes the account, its provider links, its sessions and
+- **Delete account** under **Account** removes the account, its provider links, its sessions and
   everything under `data/users/<account_id>/`, after the user types their email to confirm.
   Deletion cannot be undone, and copies in backups you took earlier are not touched.
 - With `TRUST_PROXY_HEADERS=true` (behind a tunnel), the server refuses to start unless
@@ -104,7 +104,7 @@ The portal UI adds:
 - per-session resume upload and profile indicator; selecting a resume file uploads it
   immediately and the indicator tracks that session's workspace;
 - a tracker for draft, analyzed, email drafted, prefilled, and submitted states;
-- a one-time recovery code shown at registration or generated from the header, with a
+- a one-time recovery code shown at registration or generated under **Account**, with a
   **Forgot password?** flow that resets the password without email or SMS;
 - history editing for company, role, and source URL, plus manual draft sessions that can be
   analyzed in place;
@@ -158,12 +158,20 @@ Additional URLs are fetched with the same SSRF controls as job URLs, are attache
 application record for reproducibility, and are never treated as persistent source defaults.
 Portal mode uses **Clear resume** instead; the uploaded resume belongs to that account's
 workspace. Accounts whose email is listed in `MASTER_RESUME_OWNER` keep **Use master resume**
-and start from `MASTER_RESUME.md` until it uploads a resume.
+and start from `MASTER_RESUME.md` until it uploads a resume. While the master resume is active,
+the **Resume** page says so and the upload is grayed out until **Use my own file instead** is
+chosen, so the switch is deliberate.
+
+The signed-in workspace has a side panel: **New analysis** (the default view, with the active
+resume shown above the job form), the job currently open, **History**, **JobScout** and **Fresh
+jobs** (each shown only when available, with counts), then **Resume** and **Account** (model,
+API tokens, recovery code, sign-out and, set apart, account deletion). Signing in no longer opens
+a saved-sessions dialog; sessions are under **History**.
 
 ### Bring your own model (Claude)
 
 In portal mode each user can run analyses on Claude with their own Anthropic API key. Open
-**Model** in the header, paste the key and choose **Check and save**. The app checks the key
+**Account → Choose model**, paste the key and choose **Check and save**. The app checks the key
 against the Anthropic API before saving it, encrypts it with `MODEL_KEY_ENCRYPTION_KEY` (Fernet)
 and stores it in `data/accounts.db` with the account ID bound into the ciphertext. Only the last
 four characters are ever shown again. **Remove** deletes it, and deleting the account deletes it
@@ -182,7 +190,7 @@ within the same call. Run the app on Claude yourself, outside portal mode, with
 ### Integration API (JobScout and other local agents)
 
 In portal mode, a tool on the same computer can add jobs to your list without signing in through a
-browser. Open **API tokens** in the header, create a token (for example "JobScout"), and give it to
+browser. Open **Account → Manage tokens**, create a token (for example "JobScout"), and give it to
 the tool. The token is shown once; only its SHA-256 is stored in `data/accounts.db`, and it can be
 revoked from the same dialog. Deleting the account deletes its tokens.
 
@@ -196,7 +204,7 @@ read the resume, change the account or reach any other API.
 | `GET /api/integrations/v1/jobs?source=jobscout&limit=100` | Jobs pushed by integrations, with `status`, `tracker_status`, `score`, `dismissed` and `open_url`. |
 | `POST /api/integrations/v1/jobs/score` | Quick, deterministic fit score (no LLM, seconds) for `url` or at least 100 characters of `text`. Returns only `score`, `label`, matched/partial skills, `missing_must_have`, `missing_nice_to_have`, `warnings` and, for a URL, `analyze_url`. The full score report is not returned because it can quote resume evidence. When the request has a `url`, the verdict is also saved as `quick_fit` on the pushed job with that URL; if the job is pushed later (within 24 hours, while the server keeps running), it is attached then. |
 
-The signed-in workspace shows a **JobScout** panel with the connection status (when a token was
+The **JobScout** page shows the connection status (when a token was
 last used), how many jobs were shared, and the latest jobs with verification, tracker status, quick
 fit and missing must-haves. **Remove** on a job (`POST /api/applications/{id}/dismiss`, session
 only) hides it from the panel, and from history unless it was analysed. A later push of the same

@@ -29,9 +29,15 @@ def test_ui_exposes_portal_and_extension_controls() -> None:
     assert 'id="provider-panel"' not in html
     assert 'id="provider-options"' not in html
     assert html.count("data-oauth-provider=") == 4
-    assert 'id="resume-dialog"' in html
-    assert "Resume your work" in html
-    assert "Start new session" in html
+    # No sign-in overlay: the workspace opens on New analysis with a side panel.
+    assert 'id="resume-dialog"' not in html
+    assert "Resume your work" not in html
+    assert 'id="side-nav"' in html
+    for view in ("analyze", "session", "history", "jobscout", "fresh", "resume", "account"):
+        assert f'data-view-panel="{view}"' in html
+    assert html.index('id="delete-account-button"') > html.index('data-view-panel="account"')
+    assert 'id="master-card"' in html
+    assert 'id="resume-unlock"' in html
     assert "Sign in to your private workspace" in html
     assert 'id="recovery-dialog"' in html
     assert 'id="session-dialog"' in html
@@ -41,7 +47,9 @@ def test_ui_exposes_portal_and_extension_controls() -> None:
     assert "function connectProvider" in script
     assert "PROVIDER_SESSION_KEY" in script
     assert "PROVIDER_PENDING_KEY" in script
-    assert "function showResumeDialog" in script
+    assert "function showResumeDialog" not in script
+    assert "function showView" in script
+    assert "function setUploadLocked" in script
     assert "function startNewSession" in script
     assert "function historyButton" in script
     assert "function openSessionDialog" in script

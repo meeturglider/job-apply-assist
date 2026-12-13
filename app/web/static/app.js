@@ -17,6 +17,7 @@ const state = {
   accountEmail: "",
   needsRecoveryCode: false,
   sessionDialogSource: "history",
+  view: "analyze",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -175,6 +176,35 @@ function hideNotice() {
   $("notice").hidden = true;
 }
 
+const VIEWS = ["analyze", "session", "history", "jobscout", "fresh", "resume", "account"];
+
+function showView(name) {
+  const view = VIEWS.includes(name) ? name : "analyze";
+  state.view = view;
+  document.querySelectorAll("[data-view-panel]").forEach((panel) => {
+    panel.hidden = panel.dataset.viewPanel !== view;
+  });
+  document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
+    if (item.dataset.view === view) item.setAttribute("aria-current", "page");
+    else item.removeAttribute("aria-current");
+  });
+  window.scrollTo({ top: 0 });
+}
+
+function setSessionNav(record) {
+  const label = record
+    ? record.role || record.company || "Current job"
+    : "Current job";
+  $("nav-session-label").textContent = label;
+  $("nav-session").hidden = false;
+}
+
+function setCount(id, value) {
+  const node = $(id);
+  node.hidden = !value;
+  node.textContent = value ? String(value) : "";
+}
+
 function setProgressDial(value) {
   const pct = Math.max(0, Math.min(100, Number(value) || 0));
   const dial = $("progress-dial");
@@ -185,7 +215,9 @@ function setProgressDial(value) {
 
 function showProgress(mode, message = "Working...") {
   state.mode = mode;
-  $("empty-state").hidden = true;
+  if (!state.detail || state.detail.record?.id !== state.currentId) setSessionNav(null);
+  else setSessionNav(state.detail.record);
+  showView("session");
   $("result").hidden = true;
   $("progress-card").hidden = false;
   $("progress-message").textContent = message;
@@ -255,18 +287,42 @@ function stopPolling() {
   }
 }
 
+function setUploadLocked(locked) {
+  $("upload-area").classList.toggle("locked", locked);
+  $("upload-area").setAttribute("aria-disabled", String(locked));
+  $("resume-file").disabled = locked;
+  $("upload-resume").disabled = locked;
+  $("resume-unlock").hidden = !locked;
+}
+
 function updateProfileStatus(profile) {
   const ps = $("profile-status");
-  state.profileReady = Boolean(profile.uploaded_resume || profile.master_resume_exists);
-  ps.textContent = profile.uploaded_resume
+  const uploaded = Boolean(profile.uploaded_resume);
+  const hasMaster = Boolean(profile.default_resume_exists);
+  const usingMaster = !uploaded && hasMaster && Boolean(profile.master_resume_exists);
+  state.profileReady = uploaded || Boolean(profile.master_resume_exists);
+  ps.textContent = uploaded
     ? "Uploaded resume active"
-    : profile.master_resume_exists
+    : usingMaster
       ? "Master resume active"
       : "Awaiting resume upload";
-  ps.className = `pill ${state.profileReady ? "" : "warning"}`;
-  const hasMaster = Boolean(profile.default_resume_exists);
-  $("reset-resume").hidden = !hasMaster;
-  $("clear-resume").hidden = hasMaster || !state.portalMode;
+  ps.className = `pill ${state.profileReady ? "success" : "warning"}`;
+  const source = uploaded ? "Your uploaded resume" : usingMaster ? "Master resume" : "No resume yet";
+  $("nav-resume-source").textContent = source;
+  $("resume-summary-source").textContent = source;
+  $("resume-summary").classList.toggle("missing", !state.profileReady);
+  $("master-card").hidden = !usingMaster;
+  $("upload-title").textContent = usingMaster
+    ? "Upload a different resume"
+    : uploaded
+      ? "Replace your resume"
+      : "Upload a resume";
+  $("upload-note").textContent = usingMaster
+    ? "Uploading a file switches this account from the master resume to that file. You can switch back at any time."
+    : "PDF, Word, Markdown or text, up to 5 MB. Scanned PDFs need a text version.";
+  setUploadLocked(usingMaster);
+  $("reset-resume").hidden = !(hasMaster && uploaded);
+  $("clear-resume").hidden = hasMaster || !uploaded || !state.portalMode;
 }
 
 async function refreshHealth() {
@@ -442,6 +498,7 @@ async function refreshHistory(history = null) {
     pruneResumeDrafts(data.applications.map((record) => record.id));
     const list = $("history");
     clear(list);
+    setCount("nav-history-count", data.applications.length);
     if (!data.applications.length) {
       list.appendChild(el("div", "muted", "No applications yet."));
       return;
@@ -478,23 +535,6 @@ function openSessionDialog(record = null, source = "history") {
   }
 }
 
-function renderResumeHistory(applications) {
-  const list = $("resume-history");
-  clear(list);
-  applications.forEach((record) => {
-    list.appendChild(
-      historyButton(
-        record,
-        (item) => {
-          $("resume-dialog").close();
-          openApplication(item.id, item.status);
-        },
-        (item) => openSessionDialog(item, "resume"),
-      ),
-    );
-  });
-}
-
 async function saveSessionDetails(event) {
   event.preventDefault();
   const applicationId = $("session-id").value.trim();
@@ -521,7 +561,6 @@ async function saveSessionDetails(event) {
     showNotice(applicationId ? "Session details saved." : "Draft session added.", "success");
     const history = await api("/api/applications");
     refreshHistory(history);
-    if (state.sessionDialogSource === "resume") renderResumeHistory(history.applications);
     if (applicationId && applicationId === state.currentId) {
       if (data.application.status === "generating") {
         state.mode = "generation";
@@ -545,6 +584,7 @@ async function openApplication(applicationId, status) {
   stopPolling();
   state.currentId = applicationId;
   hideNotice();
+  showView("session");
   try {
     if (status && ["queued", "analyzing", "generating"].includes(status)) {
       state.mode = status === "generating" ? "generation" : "analysis";
@@ -757,7 +797,7 @@ function renderDetail(detail) {
     showNotice(record.message || "The run failed.", "error");
     $("progress-card").hidden = true;
     $("result").hidden = true;
-    $("empty-state").hidden = false;
+    showView("analyze");
     return;
   }
   if (!detail.analysis || !detail.job) {
@@ -765,8 +805,8 @@ function renderDetail(detail) {
     return;
   }
   hideNotice();
+  setSessionNav(record);
   $("progress-card").hidden = true;
-  $("empty-state").hidden = true;
   $("result").hidden = false;
   renderAnalysis(detail);
   renderGenerated(detail);
@@ -1610,10 +1650,9 @@ function loadJobIntoForm(record, message, type = "success") {
   setFormError("");
   $("progress-card").hidden = true;
   $("result").hidden = true;
-  $("empty-state").hidden = false;
+  $("nav-session").hidden = true;
+  showView("analyze");
   showNotice(message, type);
-  const form = $("analyze-form");
-  form.scrollIntoView({ behavior: "smooth", block: "center" });
   const button = $("analyze-button");
   button.focus({ preventScroll: true });
   button.classList.add("attention");
@@ -1873,7 +1912,10 @@ async function connectProvider(provider) {
 }
 
 function setFreshJobsVisible(visible) {
-  $("fresh-jobs").hidden = !(visible && state.jobsEnabled);
+  const shown = Boolean(visible && state.jobsEnabled);
+  $("fresh-jobs").hidden = !shown;
+  $("nav-fresh").hidden = !shown;
+  if (!shown && state.view === "fresh") showView("analyze");
 }
 
 function renderFreshJobs(jobs) {
@@ -2104,19 +2146,9 @@ function startNewSession() {
   state.lastRestoredDraft = "";
   $("result").hidden = true;
   $("progress-card").hidden = true;
-  $("empty-state").hidden = false;
+  $("nav-session").hidden = true;
   hideNotice();
-}
-
-function showResumeDialog(applications) {
-  if (!applications.length) return;
-  const dialog = $("resume-dialog");
-  renderResumeHistory(applications);
-  if (typeof dialog.showModal === "function") {
-    dialog.showModal();
-  } else {
-    dialog.setAttribute("open", "");
-  }
+  showView("analyze");
 }
 
 async function applySession(data) {
@@ -2136,10 +2168,12 @@ async function applySession(data) {
   $("api-tokens-button").hidden = !state.accountEmail;
   $("logout-button").hidden = !state.accountEmail;
   $("delete-account-button").hidden = !state.accountEmail;
+  $("nav-account").hidden = !state.accountEmail;
+  $("account-signed-in").textContent = state.accountEmail ? `Signed in as ${state.accountEmail}` : "";
   startNewSession();
   if (state.needsRecoveryCode) {
     showNotice(
-      "Create a recovery code from the header so you can reset your password later.",
+      "Create a recovery code under Account so you can reset your password later.",
       "warning",
     );
   }
@@ -2150,7 +2184,6 @@ async function applySession(data) {
     refreshHistory(history);
     refreshIntegration();
     if (link) await applyDeepLink(link);
-    else showResumeDialog(history.applications);
   } catch (error) {
     console.error(error);
   }
@@ -2450,16 +2483,18 @@ async function refreshIntegrationNow() {
 }
 
 function integrationPanelVisible() {
-  return !document.hidden && !$("integration-panel").hidden && Boolean(state.accountEmail);
+  return !document.hidden && !$("nav-jobscout").hidden && Boolean(state.accountEmail);
 }
 
 async function refreshIntegration() {
   const panel = $("integration-panel");
   if (!state.portalMode || !state.accountEmail) {
     panel.hidden = true;
+    $("nav-jobscout").hidden = true;
     return;
   }
   panel.hidden = false;
+  $("nav-jobscout").hidden = false;
   const status = $("integration-status");
   const summary = $("integration-summary");
   const list = $("integration-jobs");
@@ -2467,6 +2502,7 @@ async function refreshIntegration() {
     const data = await api("/api/account/integrations");
     $("integration-checked").textContent = `Checked ${formatWhen(new Date().toISOString())}`;
     clear(list);
+    setCount("nav-jobscout-count", data.jobs_total);
     if (!data.token_count) {
       status.textContent = "Not connected";
       status.className = "pill warning";
@@ -2529,6 +2565,8 @@ async function logout({ skipRequest = false } = {}) {
   $("api-tokens-button").hidden = true;
   $("model-button").hidden = true;
   $("delete-account-button").hidden = true;
+  $("nav-account").hidden = true;
+  $("nav-jobscout").hidden = true;
   $("integration-panel").hidden = true;
   state.currentId = null;
   state.detail = null;
@@ -2649,13 +2687,21 @@ $("recovery-copy").addEventListener("click", async () => {
 });
 $("logout-button").addEventListener("click", () => logout());
 $("delete-account-button").addEventListener("click", deleteAccount);
-$("new-session-button").addEventListener("click", () => {
-  $("resume-dialog").close();
-  startNewSession();
-  refreshHistory();
-});
 $("history-add-button").addEventListener("click", () => openSessionDialog(null, "history"));
-$("new-draft-button").addEventListener("click", () => openSessionDialog(null, "resume"));
+document.querySelectorAll(".nav-item[data-view]").forEach((item) => {
+  item.addEventListener("click", () => {
+    showView(item.dataset.view);
+    if (item.dataset.view === "jobscout") refreshIntegration();
+  });
+});
+document.querySelectorAll("[data-view-link]").forEach((link) => {
+  link.addEventListener("click", () => showView(link.dataset.viewLink));
+});
+$("account-email").addEventListener("click", () => showView("account"));
+$("resume-unlock").addEventListener("click", () => {
+  setUploadLocked(false);
+  $("resume-file").focus();
+});
 $("session-dialog-close").addEventListener("click", () => $("session-dialog").close());
 $("session-form").addEventListener("submit", saveSessionDetails);
 initPreviewCarousel();

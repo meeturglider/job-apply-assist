@@ -17,6 +17,10 @@
     <symbol id="icon-lightbulb" viewBox="0 0 24 24"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 13v3h8v-3a7 7 0 0 0-4-13Z"/></symbol>
     <symbol id="icon-lock-keyhole" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1"/></symbol>
     <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8"/><path d="M8 12h8"/></symbol>
+    <symbol id="icon-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/></symbol>
+    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="icon-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
     <symbol id="icon-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></symbol>
     <symbol id="icon-briefcase" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 12h18"/></symbol>
     <symbol id="icon-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></symbol>
@@ -45,14 +49,7 @@
     </nav>
     <div class="status-strip" id="status-strip">
       <span class="pill" id="llm-status">Checking model...</span>
-      <span class="pill" id="profile-status">Loading profile...</span>
-      <button class="ghost-button" id="refresh-profile" type="button">Refresh profile</button>
-      <span class="pill" id="account-email" hidden></span>
-      <button class="ghost-button" id="recovery-code-button" type="button" hidden>Recovery code</button>
-      <button class="ghost-button" id="model-button" type="button" hidden>Model</button>
-      <button class="ghost-button" id="api-tokens-button" type="button" hidden>API tokens</button>
-      <button class="ghost-button" id="logout-button" type="button" hidden>Sign out</button>
-      <button class="ghost-button" id="delete-account-button" type="button" hidden>Delete account</button>
+      <button class="pill pill-button" id="account-email" type="button" hidden title="Account settings"></button>
     </div>
   </header>
 
@@ -376,19 +373,6 @@
     </form>
   </dialog>
 
-  <dialog class="resume-dialog" id="resume-dialog">
-    <div class="panel-heading">
-      <h2>Resume your work</h2>
-      <span class="micro">Saved sessions</span>
-    </div>
-    <p class="muted">Pick an application from your history, add a draft session, or start a new session.</p>
-    <div id="resume-history" class="history-list"></div>
-    <div class="dialog-actions">
-      <button class="ghost-button" id="new-draft-button" type="button">Add session</button>
-      <button class="ghost-button" id="new-session-button" type="button">Start new session</button>
-    </div>
-  </dialog>
-
   <dialog class="resume-dialog" id="session-dialog">
     <div class="panel-heading">
       <h2 id="session-dialog-title">Edit session details</h2>
@@ -405,124 +389,240 @@
     <div class="form-error" id="session-error" hidden></div>
   </dialog>
 
-  <main class="layout" id="workspace">
-    <aside class="sidebar">
-      <section class="panel">
-        <div class="panel-heading">
-          <h2>Candidate sources</h2>
-          <span class="micro">Step 0</span>
-        </div>
-        <label class="field">
-          <span>Resume file (PDF, Word, Markdown or text)</span>
-          <input id="resume-file" type="file" accept=".pdf,.docx,.md,.markdown,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain">
-        </label>
-        <div class="source-actions">
-          <button class="primary-button" id="upload-resume" type="button">Upload resume</button>
-          <button class="ghost-button" id="reset-resume" type="button">Use master resume</button>
-          <button class="ghost-button" id="clear-resume" type="button" hidden>Clear resume</button>
-        </div>
-        <label class="field">
-          <span>Additional profile URLs</span>
-          <textarea id="profile-urls" rows="3" placeholder="LinkedIn or portfolio URLs, one per line"></textarea>
-        </label>
-        <p class="micro field-note">Added to the next analysis only. The master resume stays unchanged.</p>
-      </section>
-
-      <section class="panel">
-        <div class="panel-heading">
-          <h2>Target job</h2>
-          <span class="micro">Step 1</span>
-        </div>
-        <form id="analyze-form">
-          <label class="field">
-            <span>Job URL</span>
-            <input id="job-url" type="url" placeholder="https://company.com/jobs/role" autocomplete="off">
-          </label>
-          <div class="divider"><span>or paste the JD</span></div>
-          <label class="field">
-            <span>Job description</span>
-            <textarea id="job-text" rows="7" placeholder="Paste the full job description here. LinkedIn pages usually need this fallback."></textarea>
-          </label>
-          <div class="field-row">
-            <label class="field">
-              <span>Company</span>
-              <input id="job-company" type="text" placeholder="Optional">
-            </label>
-            <label class="field">
-              <span>Role</span>
-              <input id="job-role" type="text" placeholder="Optional">
-            </label>
-          </div>
-          <button class="primary-button" id="analyze-button" type="submit">Analyze match</button>
-          <div class="form-error" id="form-error" hidden></div>
-        </form>
-      </section>
-
-      <section class="panel history-panel">
-        <div class="panel-heading">
-          <h2>History</h2>
-          <span class="micro" id="history-scope">Local only</span>
-        </div>
-        <div id="history" class="history-list">
-          <div class="muted">No applications yet.</div>
-        </div>
-        <button class="ghost-button" id="history-add-button" type="button">Add session</button>
-      </section>
-    </aside>
+  <main class="layout app-shell" id="workspace">
+    <nav class="side-nav" id="side-nav" aria-label="Workspace">
+      <div class="side-nav-group">
+        <button class="nav-item" type="button" data-view="analyze" aria-current="page">
+          <svg class="icon" aria-hidden="true"><use href="#icon-plus"></use></svg><span>New analysis</span>
+        </button>
+        <button class="nav-item nav-session" type="button" data-view="session" id="nav-session" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#icon-briefcase"></use></svg><span class="nav-label" id="nav-session-label">Current job</span>
+        </button>
+        <button class="nav-item" type="button" data-view="history">
+          <svg class="icon" aria-hidden="true"><use href="#icon-history"></use></svg><span>History</span><span class="nav-count" id="nav-history-count" hidden></span>
+        </button>
+        <button class="nav-item" type="button" data-view="jobscout" id="nav-jobscout" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#icon-radar"></use></svg><span>JobScout</span><span class="nav-count" id="nav-jobscout-count" hidden></span>
+        </button>
+        <button class="nav-item" type="button" data-view="fresh" id="nav-fresh" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#icon-search"></use></svg><span>Fresh jobs</span>
+        </button>
+      </div>
+      <div class="side-nav-group">
+        <div class="nav-heading">Setup</div>
+        <button class="nav-item" type="button" data-view="resume">
+          <svg class="icon" aria-hidden="true"><use href="#icon-file-check"></use></svg><span class="nav-stack"><span>Resume</span><span class="nav-sub" id="nav-resume-source">Checking…</span></span>
+        </button>
+        <button class="nav-item" type="button" data-view="account" id="nav-account" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#icon-user"></use></svg><span>Account</span>
+        </button>
+      </div>
+    </nav>
 
     <section class="content">
       <div id="notice" class="notice" hidden></div>
-      <section class="panel integration-panel" id="integration-panel" hidden>
-        <div class="panel-heading">
-          <h2>JobScout</h2>
-          <span class="pill" id="integration-status">Checking...</span>
-        </div>
-        <p class="micro field-note" id="integration-summary"></p>
-        <div id="integration-jobs" class="history-list"></div>
-        <div class="integration-actions">
-          <button class="ghost-button" id="integration-refresh" type="button">Refresh</button>
-          <span class="micro" id="integration-checked" aria-live="polite"></span>
-        </div>
-      </section>
 
-      <section class="panel fresh-jobs" id="fresh-jobs" hidden>
-        <div class="panel-heading">
-          <h2>Fresh jobs</h2>
-          <span class="micro">Posted in the last 7 days</span>
-        </div>
-        <form id="fresh-jobs-form">
-          <div class="field-row">
-            <label class="field">
-              <span>Role or keyword</span>
-              <input id="fresh-job-query" type="text" placeholder="Platform engineer" autocomplete="off">
-            </label>
-            <label class="field">
-              <span>Location</span>
-              <input id="fresh-job-location" type="text" placeholder="Remote or city" autocomplete="off">
-            </label>
+      <section class="view" data-view-panel="analyze">
+        <div class="view-heading">
+          <div>
+            <h1>New analysis</h1>
+            <p class="muted">Paste a job link or description. You will see what your resume already proves, what is close, and what is missing. Nothing is invented.</p>
           </div>
-          <button class="primary-button" id="fresh-jobs-search" type="submit">Find recent jobs</button>
-        </form>
-        <p class="micro field-note" id="fresh-jobs-note">Jobs are fetched by this server; sign-in credentials are never requested here.</p>
-        <div id="fresh-jobs-results" class="fresh-jobs-results"></div>
+        </div>
+        <div class="analyze-grid">
+          <section class="panel">
+            <form id="analyze-form">
+              <div class="resume-summary" id="resume-summary">
+                <span class="muted">Resume:</span>
+                <strong id="resume-summary-source">Checking…</strong>
+                <button class="link-button" type="button" data-view-link="resume">Change</button>
+              </div>
+              <label class="field">
+                <span>Job URL</span>
+                <input id="job-url" type="url" placeholder="https://company.com/jobs/role" autocomplete="off">
+              </label>
+              <div class="divider"><span>or paste the job description</span></div>
+              <label class="field">
+                <span>Job description</span>
+                <textarea id="job-text" rows="8" placeholder="Paste the full job description here. LinkedIn pages usually need this."></textarea>
+              </label>
+              <div class="field-row">
+                <label class="field">
+                  <span>Company</span>
+                  <input id="job-company" type="text" placeholder="Optional">
+                </label>
+                <label class="field">
+                  <span>Role</span>
+                  <input id="job-role" type="text" placeholder="Optional">
+                </label>
+              </div>
+              <details class="extra-urls">
+                <summary>Add profile links for this analysis</summary>
+                <label class="field">
+                  <span>LinkedIn or portfolio URLs, one per line</span>
+                  <textarea id="profile-urls" rows="3" placeholder="https://www.linkedin.com/in/you"></textarea>
+                </label>
+                <p class="micro field-note">Used for this analysis only. Your resume stays unchanged.</p>
+              </details>
+              <button class="primary-button" id="analyze-button" type="submit">Analyze match</button>
+              <div class="form-error" id="form-error" hidden></div>
+            </form>
+          </section>
+          <aside class="empty-state" id="empty-state">
+            <div class="empty-kicker">How it works</div>
+            <ol class="flow">
+              <li><span>1</span><div><strong>Read the job</strong><small>Requirements are pulled from the posting.</small></div></li>
+              <li><span>2</span><div><strong>Match evidence</strong><small>Each one is checked against your resume.</small></div></li>
+              <li><span>3</span><div><strong>Review gaps</strong><small>Add notes where your resume undersells you.</small></div></li>
+              <li><span>4</span><div><strong>Generate</strong><small>An ATS-safe resume built only from your evidence.</small></div></li>
+            </ol>
+          </aside>
+        </div>
       </section>
 
-      <div class="empty-state" id="empty-state">
-        <div class="empty-kicker">Apply smarter, not harder</div>
-        <h1>Match your evidence to the job before you write a word.</h1>
-        <p>
-          Paste a job URL or description. The assistant reads the JD, compares it with
-          <strong>MASTER_RESUME.md</strong> and your portfolio, then shows what is matched,
-          adjacent, and genuinely missing. Nothing is invented.
-        </p>
-        <div class="flow">
-          <div><span>1</span>Read JD</div>
-          <div><span>2</span>Match evidence</div>
-          <div><span>3</span>Review gaps</div>
-          <div><span>4</span>Generate ATS resume</div>
+      <section class="view" data-view-panel="history" hidden>
+        <div class="view-heading">
+          <div>
+            <h1>History</h1>
+            <p class="muted">Every job you have analysed or saved. Open one to continue where you left off.</p>
+          </div>
+          <button class="ghost-button" id="history-add-button" type="button">Add session</button>
         </div>
-      </div>
+        <section class="panel history-panel">
+          <div class="panel-heading">
+            <h2>Sessions</h2>
+            <span class="micro" id="history-scope">Local only</span>
+          </div>
+          <div id="history" class="history-list">
+            <div class="muted">No applications yet.</div>
+          </div>
+        </section>
+      </section>
 
+      <section class="view" data-view-panel="jobscout" hidden>
+        <div class="view-heading">
+          <div>
+            <h1>JobScout</h1>
+            <p class="muted">Jobs your JobScout agent found and shared. Open one to analyse it, or remove it so it does not come back.</p>
+          </div>
+        </div>
+        <section class="panel integration-panel" id="integration-panel" hidden>
+          <div class="panel-heading">
+            <h2>Shared jobs</h2>
+            <span class="pill" id="integration-status">Checking...</span>
+          </div>
+          <p class="micro field-note" id="integration-summary"></p>
+          <div id="integration-jobs" class="history-list"></div>
+          <div class="integration-actions">
+            <button class="ghost-button" id="integration-refresh" type="button">Refresh</button>
+            <span class="micro" id="integration-checked" aria-live="polite"></span>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" data-view-panel="fresh" hidden>
+        <div class="view-heading">
+          <div>
+            <h1>Fresh jobs</h1>
+            <p class="muted">Recent postings fetched by this server, scored against your resume.</p>
+          </div>
+        </div>
+        <section class="panel fresh-jobs" id="fresh-jobs" hidden>
+          <div class="panel-heading">
+            <h2>Search</h2>
+            <span class="micro">Posted in the last 7 days</span>
+          </div>
+          <form id="fresh-jobs-form">
+            <div class="field-row">
+              <label class="field">
+                <span>Role or keyword</span>
+                <input id="fresh-job-query" type="text" placeholder="Platform engineer" autocomplete="off">
+              </label>
+              <label class="field">
+                <span>Location</span>
+                <input id="fresh-job-location" type="text" placeholder="Remote or city" autocomplete="off">
+              </label>
+            </div>
+            <button class="primary-button" id="fresh-jobs-search" type="submit">Find recent jobs</button>
+          </form>
+          <p class="micro field-note" id="fresh-jobs-note">Jobs are fetched by this server; sign-in credentials are never requested here.</p>
+          <div id="fresh-jobs-results" class="fresh-jobs-results"></div>
+        </section>
+      </section>
+
+      <section class="view" data-view-panel="resume" hidden>
+        <div class="view-heading">
+          <div>
+            <h1>Resume</h1>
+            <p class="muted">The evidence every analysis is checked against.</p>
+          </div>
+          <span class="pill" id="profile-status">Loading profile...</span>
+        </div>
+        <section class="panel resume-source-card" id="master-card" hidden>
+          <div class="panel-heading">
+            <h2>Using your master resume</h2>
+            <span class="pill success">Active</span>
+          </div>
+          <p class="muted">Analyses use the master resume kept on this server. Edit it there, then refresh to pick up changes.</p>
+          <div class="source-actions">
+            <button class="ghost-button" id="refresh-profile" type="button">Refresh profile</button>
+          </div>
+        </section>
+        <section class="panel" id="upload-card">
+          <div class="panel-heading">
+            <h2 id="upload-title">Upload a resume</h2>
+          </div>
+          <p class="muted" id="upload-note">PDF, Word, Markdown or text, up to 5 MB. Scanned PDFs need a text version.</p>
+          <div class="upload-area" id="upload-area">
+            <label class="field">
+              <span>Resume file</span>
+              <input id="resume-file" type="file" accept=".pdf,.docx,.md,.markdown,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain">
+            </label>
+            <div class="source-actions">
+              <button class="primary-button" id="upload-resume" type="button">Upload resume</button>
+              <button class="ghost-button" id="reset-resume" type="button">Use master resume</button>
+              <button class="ghost-button" id="clear-resume" type="button" hidden>Clear resume</button>
+            </div>
+          </div>
+          <button class="ghost-button" id="resume-unlock" type="button" hidden>Use my own file instead</button>
+        </section>
+      </section>
+
+      <section class="view" data-view-panel="account" hidden>
+        <div class="view-heading">
+          <div>
+            <h1>Account</h1>
+            <p class="muted" id="account-signed-in"></p>
+          </div>
+          <button class="ghost-button" id="logout-button" type="button" hidden>Sign out</button>
+        </div>
+        <div class="account-grid">
+          <section class="panel account-card">
+            <h2>Model</h2>
+            <p class="muted">Analyses run on the server's model unless you add your own Anthropic API key.</p>
+            <button class="ghost-button" id="model-button" type="button" hidden>Choose model</button>
+          </section>
+          <section class="panel account-card">
+            <h2>API tokens</h2>
+            <p class="muted">Let a tool such as JobScout add jobs to your list. Tokens cannot read your resume.</p>
+            <button class="ghost-button" id="api-tokens-button" type="button" hidden>Manage tokens</button>
+          </section>
+          <section class="panel account-card">
+            <h2>Recovery code</h2>
+            <p class="muted">Lets you reset your password if you lose access. Creating a new one replaces the old one.</p>
+            <button class="ghost-button" id="recovery-code-button" type="button" hidden>Create recovery code</button>
+          </section>
+        </div>
+        <section class="panel danger-zone">
+          <div>
+            <h2>Delete account</h2>
+            <p class="muted">Removes your account, resume, history, tokens and saved API key. This cannot be undone.</p>
+          </div>
+          <button class="danger-button" id="delete-account-button" type="button" hidden>Delete account</button>
+        </section>
+      </section>
+
+      <section class="view" data-view-panel="session" hidden>
       <div class="progress-card" id="progress-card" hidden>
         <div class="progress-head">
           <div>
@@ -694,6 +794,7 @@
             </div>
           </div>
         </div>
+      </section>
       </section>
     </section>
   </main>
