@@ -56,13 +56,36 @@ def _project_sources(entry: object) -> list[str]:
     return [text for text in texts if text]
 
 
+_MAX_LISTED_SKILL_WORDS = 6
+
+
 def _allowed_skills(profile: CandidateProfile) -> set[str]:
-    return {lexicon.normalize(name) for name in profile.skills}
+    """Skill names the profile supports: each skill's name and its names as listed.
+
+    A listed name is a short evidence text, such as a skills-section item ("Cloud: Terraform")
+    or a role's tool. Long texts such as bullets are not names, so a phrase inside a bullet
+    (for example an agent called "compliance guardian") never becomes a skill.
+    """
+    allowed: set[str] = set()
+    for name, evidence in profile.skills.items():
+        allowed.add(lexicon.normalize(name))
+        for item in evidence:
+            listed = item.text.split(": ", 1)[-1].strip()
+            if listed and len(listed.split()) <= _MAX_LISTED_SKILL_WORDS:
+                allowed.add(lexicon.normalize(listed))
+    return allowed
 
 
 def _skill_supported(name: str, allowed: set[str]) -> bool:
-    canonical = lexicon.canonicalize(name)
-    return lexicon.normalize(canonical) in allowed or lexicon.normalize(name) in allowed
+    """Exact match, or a known synonym of a supported skill. A skill name that merely
+    contains a supported one ("Compliance Guardian" for "Compliance") is not supported."""
+    normalized = lexicon.normalize(name)
+    if not normalized:
+        return False
+    canonical = lexicon.alias_to_canonical.get(normalized)
+    return normalized in allowed or (
+        canonical is not None and lexicon.normalize(canonical) in allowed
+    )
 
 
 def _experience_year_tokens(profile: CandidateProfile) -> set[str]:

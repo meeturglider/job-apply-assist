@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import date
 
 from app.models import (
     AnalysisResult,
@@ -196,13 +197,104 @@ def merge_experience_entries(
     return result
 
 
+# A skill whose only evidence is a role that ended this long ago is left off the skills list.
+STALE_SKILL_YEARS = 7
+MAX_RESUME_SKILLS = 30
+_JOB_TITLE = re.compile(
+    r"\b(engineer|architect|manager|developer|lead|consultant|specialist|analyst|"
+    r"administrator|director|scientist|officer)s?$",
+    re.IGNORECASE,
+)
+
+
+def _role_ended_before(entry: ExperienceEntry, cutoff: date) -> bool:
+    from app.profile.master_resume import date_from_month
+
+    end = entry.end.strip()
+    if entry.current or not end or end.casefold() in {"present", "current", "now"}:
+        return False
+    ended = date_from_month(end)
+    return ended is not None and ended < cutoff
+
+
+def stale_skills(
+    profile: CandidateProfile, *, today: date | None = None, years: int = STALE_SKILL_YEARS
+) -> set[str]:
+    """Skills supported only by roles that ended more than `years` ago.
+
+    Evidence is matched by its text (a role's tools, bullets or summary), so this works for
+    the master resume and uploaded resumes alike. A skill listed in a skills section, or used
+    in a recent role or a project, is never stale.
+    """
+    today = today or date.today()
+    cutoff = date(today.year - years, today.month, 1)
+    old_texts: set[str] = set()
+    recent_texts: set[str] = set()
+    for entry in profile.experience:
+        texts = {entry.summary, *entry.bullets, *entry.technologies} - {""}
+        (old_texts if _role_ended_before(entry, cutoff) else recent_texts).update(texts)
+    old_texts -= recent_texts
+    if not old_texts:
+        return set()
+    return {
+        name
+        for name, evidence in profile.skills.items()
+        if evidence and all(item.text in old_texts for item in evidence)
+    }
+
+
+def skill_key(name: str) -> str:
+    normalized = lexicon.normalize(name)
+    canonical = lexicon.alias_to_canonical.get(normalized)
+    return lexicon.normalize(canonical) if canonical else normalized
+
+
+def looks_like_job_title(name: str) -> bool:
+    return bool(_JOB_TITLE.search(name.strip()))
+
+
+def tidy_skill_groups(
+    groups: list[SkillGroup], profile: CandidateProfile, limit: int = MAX_RESUME_SKILLS
+) -> list[SkillGroup]:
+    """Drop repeats, job titles and stale skills, and keep at most `limit` skills in all."""
+    stale = {skill_key(name) for name in stale_skills(profile)}
+    seen: set[str] = set()
+    total = 0
+    result: list[SkillGroup] = []
+    for group in groups:
+        items: list[str] = []
+        for item in group.items:
+            key = skill_key(item)
+            if not key or key in seen or key in stale or looks_like_job_title(item):
+                continue
+            if total >= limit:
+                break
+            seen.add(key)
+            items.append(item.strip())
+            total += 1
+        if items:
+            result.append(SkillGroup(category=group.category, items=items))
+    return result
+
+
+def resume_skill_candidates(profile: CandidateProfile, job: JobDescription) -> list[str]:
+    """Skills the generator may choose from: not stale, not titles, most job-relevant first."""
+    weights = _job_weights(job)
+    stale = stale_skills(profile)
+    names = [
+        name for name in profile.skills if name not in stale and not looks_like_job_title(name)
+    ]
+    return sorted(names, key=lambda name: (-weights.get(name, 0), name.casefold()))
+
+
 def deterministic_skills(
-    profile: CandidateProfile, job: JobDescription, limit: int = 30
+    profile: CandidateProfile, job: JobDescription, limit: int = MAX_RESUME_SKILLS
 ) -> list[SkillGroup]:
     weights = _job_weights(job)
-    relevant = [name for name in profile.skills if weights.get(name, 0) > 0]
+    candidates = resume_skill_candidates(profile, job)
+    relevant = [name for name in candidates if weights.get(name, 0) > 0]
     if len(relevant) < 6:
-        relevant = list(dict.fromkeys([*relevant, *profile.skills]))
+        relevant = list(dict.fromkeys([*relevant, *candidates]))
     items = sorted(
         relevant,
         key=lambda name: (-weights.get(name, 0), lexicon.category_for(name), name),

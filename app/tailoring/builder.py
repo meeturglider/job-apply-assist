@@ -17,6 +17,7 @@ from app.models import (
 )
 from app.prompts import load_prompt
 from app.tailoring.selection import (
+    MAX_RESUME_SKILLS,
     compact_experience,
     deterministic_education,
     deterministic_projects,
@@ -29,8 +30,10 @@ from app.tailoring.selection import (
     find_project,
     header_for,
     merge_experience_entries,
+    resume_skill_candidates,
     select_bullets,
     select_projects,
+    tidy_skill_groups,
 )
 from app.tailoring.validator import sanitize_resume, validate_resume
 
@@ -55,7 +58,8 @@ def _profile_payload(
             }
             for project in projects
         ],
-        "skills": sorted(profile.skills),
+        "skills": resume_skill_candidates(profile, job),
+        "max_skills": MAX_RESUME_SKILLS,
         "certifications": [cert.name for cert in profile.certifications],
         "education": deterministic_education(profile),
         "awards": profile.awards,
@@ -198,7 +202,7 @@ def _resume_from_llm(
     job: JobDescription,
     analysis: AnalysisResult,
 ) -> TailoredResume:
-    skills = _parse_skill_groups(data.get("skills"))
+    skills = tidy_skill_groups(_parse_skill_groups(data.get("skills")), profile)
     if not skills:
         skills = deterministic_skills(profile, job)
     summary = str(data.get("summary", "")).strip() or deterministic_summary(profile, job, analysis)

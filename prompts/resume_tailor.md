@@ -44,7 +44,8 @@ Hard rules:
 - Write recent-role bullets in X, Y, Z form: accomplished X, measured by Y, by doing Z.
 - Prefer sourced numbers for Y, such as percentages, dollars, latency, throughput, users, requests/day, team size, or budget. If the source has no number, use a concrete outcome without inventing one.
 - Write achievement bullets in past tense with an action, the technology, and the outcome when the source provides one.
-- Put the most relevant skills and programming languages near the top; keep every skill supported by the profile.
+- Choose at most "max_skills" skills from the profile's "skills" list, picking the ones this job needs most, and copy each name exactly as listed. Put the most relevant skills and programming languages near the top.
+- List each skill once. Never list job titles, product names, or project or agent names as skills, and never combine words into new skill names.
 - Preserve the skill group names and groupings from the profile when present; do not merge all skills into one group.
 - Use a simple single-column structure with consistent spacing. Do not use tables, columns, photos, icons, or graphics.
 - Do not include first-person pronouns.
