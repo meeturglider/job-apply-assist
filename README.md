@@ -174,12 +174,15 @@ read the resume, change the account or reach any other API.
 | Method and path | Purpose |
 | --- | --- |
 | `POST /api/integrations/v1/jobs` | Add a job as a draft tagged with its source. Body: `url` (required), `company`, `role`, `location`, `posted_at`, `requisition_id`, `verification` (`verified`, `repost`, `stale`, `not_found`, `unverified`), `verification_note`, `checked_url`, `fit_notes`, `source` (default `jobscout`). Returns 201 when created, 200 when the same requisition ID or URL from that source was pushed before; a repeat push refreshes the tool's details but never changes the user's edits, analysis or tracker status. |
-| `GET /api/integrations/v1/jobs?source=jobscout&limit=100` | Jobs pushed by integrations, with `status`, `tracker_status`, `score` and `open_url`. |
+| `GET /api/integrations/v1/jobs?source=jobscout&limit=100` | Jobs pushed by integrations, with `status`, `tracker_status`, `score`, `dismissed` and `open_url`. |
 | `POST /api/integrations/v1/jobs/score` | Quick, deterministic fit score (no LLM, seconds) for `url` or at least 100 characters of `text`. Returns only `score`, `label`, matched/partial skills, `missing_must_have`, `missing_nice_to_have`, `warnings` and, for a URL, `analyze_url`. The full score report is not returned because it can quote resume evidence. When the request has a `url`, the verdict is also saved as `quick_fit` on the pushed job with that URL; if the job is pushed later (within 24 hours, while the server keeps running), it is attached then. |
 
 The signed-in workspace shows a **JobScout** panel with the connection status (when a token was
 last used), how many jobs were shared, and the latest jobs with verification, tracker status, quick
-fit and missing must-haves.
+fit and missing must-haves. **Remove** on a job (`POST /api/applications/{id}/dismiss`, session
+only) hides it from the panel, and from history unless it was analysed. A later push of the same
+job keeps it hidden and returns `dismissed: true`, so the tool can learn what was turned down.
+Send `{"dismissed": false}` to restore it.
 
 Links returned as `open_url` (`/?application=<id>`) and `analyze_url` (`/?job=<url>`) open the job
 in the app after sign-in. They never start an analysis by themselves.

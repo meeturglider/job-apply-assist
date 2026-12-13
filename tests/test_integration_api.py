@@ -319,3 +319,54 @@ def test_quick_fit_is_saved_whether_scored_before_or_after_push(
 
         recent = client.get("/api/account/integrations").json()["recent"]
         assert all(job["quick_fit"] for job in recent)
+
+
+def test_removed_jobs_stay_hidden_when_pushed_again(tmp_path: Path, master_text: str) -> None:
+    settings = _settings(tmp_path, master_text)
+    with TestClient(create_app(settings)) as client:
+        csrf = _register(client, "owner@example.com")
+        token = _create_token(client, csrf)
+        kept = client.post(JOBS, json=_job(), headers=_bearer(token)).json()["job"]
+        removed = client.post(
+            JOBS,
+            json=_job(url="https://careers.example.com/jobs/456", requisition_id="REQ-456"),
+            headers=_bearer(token),
+        ).json()["job"]
+        manual = client.post(
+            "/api/applications/manual",
+            json={"company": "Acme", "role": "SRE", "source_url": ""},
+            headers=csrf,
+        ).json()["application"]
+
+        dismiss = f"/api/applications/{removed['id']}/dismiss"
+        assert client.post(dismiss, json={"dismissed": True}).status_code == 403  # no CSRF
+        assert client.post(dismiss, json={"dismissed": True}, headers=csrf).status_code == 200
+
+        status = client.get("/api/account/integrations").json()
+        assert [job["id"] for job in status["recent"]] == [kept["id"]]
+        assert (status["jobs_total"], status["dismissed_total"]) == (1, 1)
+        history = [item["id"] for item in client.get("/api/applications").json()["applications"]]
+        assert removed["id"] not in history and kept["id"] in history
+
+        # JobScout pushes the same job again: it stays hidden and JobScout is told so.
+        again = client.post(
+            JOBS,
+            json=_job(url="https://careers.example.com/jobs/456", requisition_id="REQ-456"),
+            headers=_bearer(token),
+        ).json()["job"]
+        assert again["id"] == removed["id"] and again["dismissed"] is True
+        listed = {
+            job["id"]: job["dismissed"]
+            for job in client.get(JOBS, headers=_bearer(token)).json()["jobs"]
+        }
+        assert listed == {kept["id"]: False, removed["id"]: True}
+
+        # Only integration jobs can be removed; unknown IDs are 404.
+        manual_dismiss = f"/api/applications/{manual['id']}/dismiss"
+        assert client.post(manual_dismiss, json={}, headers=csrf).status_code == 409
+        missing = "/api/applications/20260101-000000-none-0000/dismiss"
+        assert client.post(missing, json={}, headers=csrf).status_code == 404
+
+        restore = client.post(dismiss, json={"dismissed": False}, headers=csrf)
+        assert restore.status_code == 200
+        assert client.get("/api/account/integrations").json()["dismissed_total"] == 0

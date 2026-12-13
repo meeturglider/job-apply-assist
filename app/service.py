@@ -301,6 +301,18 @@ class ApplicationService:
         ]
         return records[:limit]
 
+    def dismiss_external(self, application_id: str, dismissed: bool = True) -> ApplicationRecord:
+        """Hide (or restore) a job an integration shared; repeat pushes keep it hidden."""
+        record = self.store.get(application_id)
+        if record is None:
+            raise LookupError("Application not found.")
+        if record.external is None:
+            raise ValueError("Only jobs shared by an integration such as JobScout can be removed.")
+        external = record.external.model_copy(
+            update={"dismissed_at": utc_now() if dismissed else None}
+        )
+        return self._update(record, external=external)
+
     def upsert_external_job(
         self, *, url: str, company: str, role: str, external: ExternalJob
     ) -> tuple[ApplicationRecord, bool]:
@@ -317,6 +329,7 @@ class ApplicationService:
                 update={
                     "first_seen_at": existing.external.first_seen_at,
                     "last_seen_at": utc_now(),
+                    "dismissed_at": existing.external.dismissed_at,
                     "quick_fit": pending_fit or existing.external.quick_fit,
                 }
             )

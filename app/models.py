@@ -555,6 +555,8 @@ class ExternalJob(BaseModel):
     quick_fit: QuickFit | None = None
     first_seen_at: datetime = Field(default_factory=utc_now)
     last_seen_at: datetime = Field(default_factory=utc_now)
+    # Set when the user removes the job; later pushes of the same job stay hidden.
+    dismissed_at: datetime | None = None
 
 
 class ApplicationRecord(BaseModel):

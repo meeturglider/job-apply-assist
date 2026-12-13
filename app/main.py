@@ -131,6 +131,25 @@ class ResumeFileRequest(BaseModel):
 RESUME_EXTRACT_TIMEOUT_SECONDS = 20.0
 
 
+class DismissRequest(BaseModel):
+    dismissed: bool = True
+
+
+# Statuses where the user has not worked on a job yet (no analysis was produced).
+_UNTOUCHED_STATUSES = {"draft", "needs_paste", "error"}
+
+
+def _hidden_removed_job(record: Any) -> bool:
+    """A removed JobScout job stays out of history unless the user worked on it."""
+    external = record.external
+    return bool(
+        external is not None
+        and external.dismissed_at is not None
+        and record.status in _UNTOUCHED_STATUSES
+        and not record.score
+    )
+
+
 class NoteInput(BaseModel):
     target: str = Field(min_length=1, max_length=1000)
     text: str = Field(min_length=10, max_length=2000)
@@ -997,7 +1016,10 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
         assert accounts is not None
         tokens = accounts.list_api_tokens(session.user_id)
         used = [token.last_used_at for token in tokens if token.last_used_at]
-        records = _workspace(request).list_external(limit=500)
+        everything = _workspace(request).list_external(limit=500)
+        records = [
+            record for record in everything if record.external and not record.external.dismissed_at
+        ]
         records.sort(
             key=lambda record: (
                 record.external.last_seen_at if record.external else record.updated_at
@@ -1038,6 +1060,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
                 for record in records
                 if record.external and record.external.verification == "verified"
             ),
+            "dismissed_total": len(everything) - len(records),
             "last_shared_at": recent[0]["last_seen_at"] if recent else None,
             "recent": recent,
         }
@@ -1063,6 +1086,7 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             "created_at": record.created_at.isoformat(),
             "updated_at": record.updated_at.isoformat(),
             "external": external.model_dump(mode="json") if external else None,
+            "dismissed": bool(external and external.dismissed_at),
             "open_url": f"{request.base_url}?{urlencode({'application': record.id})}",
         }
 
@@ -1216,8 +1240,23 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/applications")
     async def applications(request: Request) -> dict[str, object]:
-        records = _workspace(request).list()
+        records = [
+            record for record in _workspace(request).list() if not _hidden_removed_job(record)
+        ]
         return {"applications": [record.model_dump(mode="json") for record in records]}
+
+    @app.post("/api/applications/{application_id}/dismiss")
+    async def dismiss_application(
+        request: Request, application_id: str, payload: DismissRequest
+    ) -> dict[str, object]:
+        """Remove (or restore) a job shared by JobScout from the panel and untouched history."""
+        try:
+            record = _workspace(request).dismiss_external(application_id, payload.dismissed)
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {"application": record.model_dump(mode="json")}
 
     @app.post("/api/applications/manual")
     async def create_manual_session(

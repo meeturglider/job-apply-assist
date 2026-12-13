@@ -2333,7 +2333,30 @@ function integrationJobItem(job) {
   select.title = `Shared ${formatWhen(job.last_seen_at)}`;
   select.addEventListener("click", () => openApplication(job.id, job.status));
   item.appendChild(select);
+  const remove = el("button", "history-edit", "Remove");
+  remove.type = "button";
+  remove.title = "Remove this job. JobScout will not add it again.";
+  remove.addEventListener("click", () => dismissIntegrationJob(job));
+  item.appendChild(remove);
   return item;
+}
+
+async function dismissIntegrationJob(job) {
+  const name = [job.role, job.company].filter(Boolean).join(" at ") || "this job";
+  const worked = Boolean(job.score) || !["draft", "needs_paste", "error"].includes(job.status);
+  const note = worked ? " Your analysis stays in your history." : "";
+  if (!window.confirm(`Remove ${name}? JobScout will not add it again.${note}`)) return;
+  try {
+    await api(`/api/applications/${job.id}/dismiss`, {
+      method: "POST",
+      body: JSON.stringify({ dismissed: true }),
+    });
+    if (state.currentId === job.id && !worked) startNewSession();
+    showNotice(`Removed ${name}.`, "success");
+    await Promise.all([refreshIntegration(), refreshHistory()]);
+  } catch (error) {
+    showNotice(error.message, "error");
+  }
 }
 
 // JobScout calls this app; the app cannot call JobScout. The panel re-reads what it shared.
@@ -2379,10 +2402,11 @@ async function refreshIntegration() {
       status.textContent = "Waiting for first call";
       status.className = "pill warning";
     }
+    const removed = data.dismissed_total ? ` · ${data.dismissed_total} removed` : "";
     summary.textContent = data.jobs_total
       ? `${data.jobs_total} job${data.jobs_total === 1 ? "" : "s"} shared ` +
-        `(${data.verified_total} verified) · last shared ${formatWhen(data.last_shared_at)}`
-      : "No jobs shared yet. They appear here after JobScout's next scan.";
+        `(${data.verified_total} verified)${removed} · last shared ${formatWhen(data.last_shared_at)}`
+      : `No jobs to review${removed}. New ones appear here after JobScout's next scan.`;
     data.recent.forEach((job) => list.appendChild(integrationJobItem(job)));
   } catch (error) {
     status.textContent = "Status unavailable";
