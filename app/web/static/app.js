@@ -1115,6 +1115,7 @@ function renderGenerated(detail) {
   });
 
   const preview = $("resume-preview");
+  preview.onload = openPreviewLinksInNewTab;
   const htmlArtifact = artifacts.find((artifact) => artifact.kind === "html");
   if (htmlArtifact) {
     preview.src = `/api/applications/${record.id}/artifacts/${htmlArtifact.filename}?v=${Date.now()}`;
@@ -1123,6 +1124,23 @@ function renderGenerated(detail) {
   renderAts(detail.ats_report);
   renderValidation(detail.validation);
   restoreResumeDraft(detail);
+}
+
+// Sites such as GitHub refuse to load inside a frame, and those that do would replace the
+// preview, so web links in the resume preview always open in a new tab. Older resumes were
+// generated without target="_blank", so this is applied when the preview loads.
+function openPreviewLinksInNewTab() {
+  let doc = null;
+  try {
+    doc = $("resume-preview").contentDocument;
+  } catch (_) {
+    return;
+  }
+  if (!doc) return;
+  doc.querySelectorAll('a[href^="http"]').forEach((link) => {
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+  });
 }
 
 function restoreResumeDraft(detail) {

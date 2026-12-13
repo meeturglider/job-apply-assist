@@ -67,3 +67,14 @@ def test_renders_extractable_role_and_contact_separators(profile: CandidateProfi
     html = resume_html(_resume(profile))
     assert '<span class="inline-sep"> | </span>' in html
     assert 'content: " | "' in html
+
+
+def test_web_links_open_in_a_new_tab(profile: CandidateProfile) -> None:
+    # The resume is previewed in a frame: links must not navigate the frame itself.
+    resume = _resume(profile)
+    resume.header.github = "https://github.com/test"
+    resume.header.linkedin = "https://www.linkedin.com/in/test-candidate"
+    html = resume_html(resume)
+    for url in ("https://github.com/test", "https://www.linkedin.com/in/test-candidate"):
+        assert f'<a href="{url}" target="_blank" rel="noopener noreferrer">' in html
+    assert '<a href="mailto:test@example.com">' in html

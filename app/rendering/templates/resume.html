@@ -236,9 +236,9 @@
       {% if resume.header.location %}<li>{{ resume.header.location }}</li>{% endif %}
       {% if resume.header.email %}<li><a href="mailto:{{ resume.header.email }}">{{ resume.header.email }}</a></li>{% endif %}
       {% if resume.header.phone %}<li>{{ resume.header.phone }}</li>{% endif %}
-      {% if resume.header.linkedin %}<li><a href="{{ resume.header.linkedin }}">{{ display_url(resume.header.linkedin) }}</a></li>{% endif %}
-      {% if resume.header.github %}<li><a href="{{ resume.header.github }}">{{ display_url(resume.header.github) }}</a></li>{% endif %}
-      {% if resume.header.portfolio %}<li><a href="{{ resume.header.portfolio }}">{{ display_url(resume.header.portfolio) }}</a></li>{% endif %}
+      {% if resume.header.linkedin %}<li><a href="{{ resume.header.linkedin }}" target="_blank" rel="noopener noreferrer">{{ display_url(resume.header.linkedin) }}</a></li>{% endif %}
+      {% if resume.header.github %}<li><a href="{{ resume.header.github }}" target="_blank" rel="noopener noreferrer">{{ display_url(resume.header.github) }}</a></li>{% endif %}
+      {% if resume.header.portfolio %}<li><a href="{{ resume.header.portfolio }}" target="_blank" rel="noopener noreferrer">{{ display_url(resume.header.portfolio) }}</a></li>{% endif %}
     </ul>
     {% endif %}
   </header>

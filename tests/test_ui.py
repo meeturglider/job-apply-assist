@@ -289,3 +289,9 @@ def test_saving_notes_requires_manual_reanalysis() -> None:
     assert 'button.textContent = "Reanalyze notes";' in script
     assert "if (!state.currentId || state.revalidating) return;" in script
     assert "stopPolling();\n    poll();" in script
+
+
+def test_preview_links_open_in_a_new_tab() -> None:
+    script = (Path(__file__).parents[1] / "app/web/static/app.js").read_text(encoding="utf-8")
+    assert "function openPreviewLinksInNewTab" in script
+    assert "preview.onload = openPreviewLinksInNewTab" in script
