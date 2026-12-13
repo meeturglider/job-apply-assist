@@ -2639,3 +2639,16 @@ details.evidence[open] summary::before {
     flex-direction: column;
   }
 }
+
+.cover-letter {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line, rgba(0, 0, 0, 0.1));
+  display: grid;
+  gap: 10px;
+}
+
+.cover-letter ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}

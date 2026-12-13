@@ -229,3 +229,27 @@ def render_docx(resume: TailoredResume, output_path: Path) -> Path:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     document.save(str(output_path))
     return output_path
+
+
+def cover_letter_docx(text: str) -> bytes:
+    """A plain, single-column Word file for a cover letter."""
+    from io import BytesIO
+
+    document = Document()
+    for section in document.sections:
+        section.top_margin = section.bottom_margin = Inches(1)
+        section.left_margin = section.right_margin = Inches(1)
+    style = document.styles["Normal"]
+    style.font.name = "Calibri"
+    style.font.size = Pt(11)
+    for block in text.split("\n\n"):
+        paragraph = document.add_paragraph()
+        lines = block.split("\n")
+        for index, line in enumerate(lines):
+            run = paragraph.add_run(line)
+            if index < len(lines) - 1:
+                run.add_break()
+        paragraph.paragraph_format.space_after = Pt(10)
+    buffer = BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()

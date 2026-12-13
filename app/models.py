@@ -201,6 +201,20 @@ class EmailDraft(BaseModel):
     source: str = "deterministic"
 
 
+CoverLetterStatus = Literal["writing", "ready", "error"]
+
+
+class CoverLetter(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    status: CoverLetterStatus = "writing"
+    text: str = ""
+    method: str = ""
+    removed: list[str] = Field(default_factory=list)
+    message: str = ""
+    generated_at: datetime = Field(default_factory=utc_now)
+
+
 class PrefillFields(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -589,6 +603,7 @@ class ApplicationRecord(BaseModel):
     contacts: list[ContactCandidate] = Field(default_factory=list)
     selected_contact: str = ""
     email_draft: EmailDraft | None = None
+    cover_letter: CoverLetter | None = None
     tracker_status: TrackerStatus = "draft"
     prefill_count: int = 0
     external: ExternalJob | None = None

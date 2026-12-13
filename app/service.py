@@ -8,6 +8,7 @@ import re
 import time
 import uuid
 from datetime import UTC, datetime
+from email.message import EmailMessage
 from pathlib import Path
 from urllib.parse import quote
 
@@ -34,6 +35,7 @@ from app.models import (
     AtsReport,
     CandidateProfile,
     ContactCandidate,
+    CoverLetter,
     EmailDraft,
     ExternalJob,
     FinalScore,
@@ -49,7 +51,7 @@ from app.profile.memory_service import MemoryProfileService
 from app.profile.notes import apply_notes
 from app.profile.service import ProfileService
 from app.rendering.ats import check_ats, check_docx
-from app.rendering.docx import render_docx
+from app.rendering.docx import cover_letter_docx, render_docx
 from app.rendering.html import resume_html
 from app.rendering.markdown import resume_markdown
 from app.rendering.pdf import RenderError, render_pdf
@@ -57,6 +59,7 @@ from app.scoring.final_score import compute_final_score, hash_payload
 from app.scoring.profile_strength import compute_profile_strength
 from app.store import ApplicationStore, MemoryApplicationStore
 from app.tailoring.builder import build_resume
+from app.tailoring.cover_letter import build_cover_letter
 from app.tailoring.selection import merge_experience_entries
 from app.tailoring.validator import validate_resume
 
@@ -179,6 +182,16 @@ class ApplicationService:
                     stage="error",
                     message="The run was interrupted by a server restart. Start it again.",
                     error="interrupted",
+                )
+            if record.cover_letter and record.cover_letter.status == "writing":
+                self._update(
+                    record,
+                    cover_letter=record.cover_letter.model_copy(
+                        update={
+                            "status": "error",
+                            "message": "Interrupted by a server restart. Write it again.",
+                        }
+                    ),
                 )
 
     async def shutdown(self) -> None:
@@ -1301,10 +1314,15 @@ class ApplicationService:
         lines.append(f"My profile includes evidence for: {skills}.")
         if note:
             lines.extend(["", note])
+        attachment = (
+            "I've attached my resume and would be glad to discuss how I can help."
+            if self._resume_attachment(record)
+            else "I'd be glad to share my resume and discuss how I can help."
+        )
         lines.extend(
             [
                 "",
-                "I've attached a tailored resume and would be glad to discuss how I can help.",
+                attachment,
                 "",
                 "Best regards,",
                 name,
@@ -1324,7 +1342,160 @@ class ApplicationService:
             tracker_status="email_drafted",
         )
         href = f"mailto:{quote(selected)}?subject={quote(draft.subject)}&body={quote(draft.body)}"
-        return {"draft": draft.model_dump(mode="json"), "mailto": href}
+        return {
+            "draft": draft.model_dump(mode="json"),
+            "mailto": href,
+            "attachment": self._resume_attachment(record),
+        }
+
+    def _resume_attachment(self, record: ApplicationRecord) -> str:
+        """The generated resume file an email should carry: the PDF, else the Word file."""
+        names = {item.filename for item in record.artifacts}
+        for filename in ("resume.pdf", "resume.docx"):
+            if filename in names and self._exists(record.id, filename):
+                return filename
+        return ""
+
+    def _download_name(self, application_id: str, label: str, suffix: str) -> str:
+        try:
+            name = self._read_profile(application_id).identity.name
+        except (FileNotFoundError, ValueError):
+            name = ""
+        stem = re.sub(r"[^A-Za-z0-9 ._-]", "", f"{name} {label}".strip()) or label
+        return f"{stem}{suffix}"
+
+    def email_file(self, application_id: str) -> tuple[bytes, str]:
+        """The drafted email as an unsent .eml message with the resume attached.
+
+        Opening it in a mail app gives a ready draft: Outlook treats it as unsent; in
+        Apple Mail use Message > Send Again. Nothing is sent from here.
+        """
+        record = self.store.get(application_id)
+        if record is None:
+            raise ValueError("Application not found.")
+        draft = record.email_draft
+        if draft is None:
+            raise ValueError("Draft the email first.")
+        profile = self._read_profile(application_id)
+        message = EmailMessage()
+        message["To"] = draft.to
+        if profile.identity.email:
+            message["From"] = profile.identity.email
+        message["Subject"] = draft.subject
+        message["X-Unsent"] = "1"
+        message.set_content(draft.body)
+        media = {
+            ".pdf": ("application", "pdf"),
+            ".docx": (
+                "application",
+                "vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ),
+        }
+        if attachment := self._resume_attachment(record):
+            suffix = Path(attachment).suffix
+            maintype, subtype = media[suffix]
+            message.add_attachment(
+                self.artifacts.read_bytes(application_id, attachment),
+                maintype=maintype,
+                subtype=subtype,
+                filename=self._download_name(application_id, "Resume", suffix),
+            )
+        letter = record.cover_letter
+        if letter and letter.status == "ready" and letter.text:
+            maintype, subtype = media[".docx"]
+            message.add_attachment(
+                cover_letter_docx(letter.text),
+                maintype=maintype,
+                subtype=subtype,
+                filename=self._download_name(application_id, "Cover Letter", ".docx"),
+            )
+        return bytes(message), self._download_name(application_id, "Email", ".eml")
+
+    def start_cover_letter(self, application_id: str) -> ApplicationRecord:
+        record = self.store.get(application_id)
+        if record is None:
+            raise ValueError("Application not found.")
+        if record.status not in {"analyzed", "generated"}:
+            raise ValueError("Analyze the job before writing a cover letter.")
+        if record.cover_letter and record.cover_letter.status == "writing":
+            raise ValueError("The cover letter is already being written.")
+        record = self._update(record, cover_letter=CoverLetter(status="writing"))
+        self._track(asyncio.create_task(self._write_cover_letter(application_id)))
+        return record
+
+    async def _write_cover_letter(self, application_id: str) -> None:
+        record = self.store.get(application_id)
+        if record is None:
+            return
+        try:
+            job = JobDescription.model_validate_json(self._read_text(application_id, "job.json"))
+            analysis = AnalysisResult.model_validate_json(
+                self._read_text(application_id, "analysis.json")
+            )
+            profile = self._read_profile(application_id)
+            contact = next(
+                (
+                    item
+                    for item in record.contacts
+                    if item.email.casefold() == record.selected_contact.casefold()
+                ),
+                None,
+            )
+            letter = await build_cover_letter(
+                profile,
+                job,
+                analysis,
+                self.llm,
+                role=record.role,
+                company=record.company,
+                greeting_name=contact.name if contact else "",
+            )
+        except Exception:
+            logger.exception("cover_letter_failed", extra={"application_id": application_id})
+            letter = CoverLetter(
+                status="error",
+                message="The cover letter could not be written. Check the app logs.",
+            )
+        current = self.store.get(application_id)
+        if current is not None:
+            self._update(current, cover_letter=letter)
+
+    def cover_letter_file(self, application_id: str, kind: str) -> tuple[bytes, str, str]:
+        record = self.store.get(application_id)
+        if record is None:
+            raise ValueError("Application not found.")
+        letter = record.cover_letter
+        if letter is None or letter.status != "ready" or not letter.text:
+            raise ValueError("Write the cover letter first.")
+        if kind == "docx":
+            return (
+                cover_letter_docx(letter.text),
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                self._download_name(application_id, "Cover Letter", ".docx"),
+            )
+        return (
+            letter.text.encode("utf-8"),
+            "text/plain; charset=utf-8",
+            self._download_name(application_id, "Cover Letter", ".txt"),
+        )
+
+    def save_cover_letter(self, application_id: str, text: str) -> ApplicationRecord:
+        """Keep the candidate's own edits to a written letter."""
+        record = self.store.get(application_id)
+        if record is None:
+            raise ValueError("Application not found.")
+        letter = record.cover_letter
+        if letter is None or letter.status != "ready":
+            raise ValueError("Write the cover letter first.")
+        cleaned = text.replace("\r\n", "\n").strip()
+        if not cleaned:
+            raise ValueError("The cover letter is empty.")
+        return self._update(
+            record,
+            cover_letter=letter.model_copy(
+                update={"text": cleaned[:20000], "method": "manual-edit", "generated_at": utc_now()}
+            ),
+        )
 
     def update_tracker(self, application_id: str, status: TrackerStatus) -> ApplicationRecord:
         record = self.store.get(application_id)

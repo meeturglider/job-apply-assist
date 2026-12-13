@@ -110,7 +110,14 @@ The portal UI adds:
   analyzed in place;
 - metadata edits update generated labels and rerender PDF/DOCX from the existing resume text;
 - public contact extraction from job JSON-LD, `mailto:` links, and page text;
-- a deterministic, evidence-grounded outreach draft plus a `mailto:` link;
+- a deterministic, evidence-grounded outreach draft, a `mailto:` link, and a downloadable
+  `.eml` draft with the resume PDF (and cover letter, if written) attached. The app never sends
+  email: open the `.eml` in Outlook, or in Apple Mail use **Message > Send Again**. A `mailto:`
+  link can't carry attachments, so the body only says a resume is attached when one was generated;
+- a cover letter written from the candidate's evidence. Every model-written sentence goes through
+  the resume's claim checks and is removed if the evidence doesn't support it; if too little
+  survives, or no LLM is configured, the letter is built from resume bullets for the matched
+  requirements. It can be edited, copied, and downloaded as Word or text;
 - a prefill payload for the companion extension.
 
 Resumes render on A4 with compact single-column spacing, organized section headings, and page
@@ -135,8 +142,9 @@ posting when possible, falls back to the source snippet when a site blocks fetch
 the active resume, and returns the supporting score report without creating an analysis record.
 LinkedIn OAuth identifies the user; it does not grant access to LinkedIn job search data.
 
-Load `extension/` as an unpacked Chrome extension.
- After clicking **Fill open application**
+Load `extension/` as an unpacked Chrome extension. **Fill open application** appears only once
+the extension is installed: its content script marks pages that carry the
+`<meta name="job-assist-portal">` tag, so other sites can't detect it. After clicking it
 in the portal, switch to the target form and click the extension action. It fills only empty,
 visible fields from the uploaded resume and current analysis, shows how many fields it filled,
 and never clicks submit. Keep `SESSION_COOKIE_SECURE=true` for HTTPS tunnel URLs.

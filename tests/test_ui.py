@@ -66,6 +66,12 @@ def test_ui_exposes_portal_and_extension_controls() -> None:
     assert 'showProgress("analysis", "Analyzing job...")' in script
     assert "tracker-status" in html
     assert "prefill-form" in html
+    assert 'id="prefill-form" type="button" hidden' in html
+    assert '<meta name="job-assist-portal" content="1">' in html
+    portal = (root / "extension/portal.js").read_text()
+    assert 'meta[name="job-assist-portal"]' in portal
+    assert "JOB_ASSIST_EXTENSION_READY" in portal and "JOB_ASSIST_EXTENSION_READY" in script
+    assert "write-cover-letter" in html and "eml-link" in html
     assert "X-CSRF-Token" in script
     assert "pruneResumeDrafts" in script
     assert "JOB_ASSIST_PREFILL" in script

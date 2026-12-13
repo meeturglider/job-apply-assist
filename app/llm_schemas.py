@@ -103,3 +103,9 @@ class LLMResumePlan(BaseModel):
     certifications: list[str] = Field(default_factory=list)
     education: list[str] = Field(default_factory=list)
     awards: list[str] = Field(default_factory=list)
+
+
+class LLMCoverLetter(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    paragraphs: list[str] = Field(default_factory=list)

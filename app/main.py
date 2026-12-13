@@ -221,6 +221,10 @@ class OutreachRequest(BaseModel):
     user_note: str = Field(default="", max_length=1000)
 
 
+class CoverLetterEdit(BaseModel):
+    text: str = Field(min_length=1, max_length=20000)
+
+
 class TrackerRequest(BaseModel):
     status: Literal["draft", "analyzed", "email_drafted", "prefilled", "submitted"]
 
@@ -1498,6 +1502,50 @@ def create_app(custom_settings: Settings | None = None) -> FastAPI:
             )
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.get("/api/applications/{application_id}/email.eml")
+    async def email_file(request: Request, application_id: str) -> Response:
+        try:
+            data, filename = _workspace(request).email_file(application_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return Response(
+            data,
+            media_type="message/rfc822",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+
+    @app.post("/api/applications/{application_id}/cover-letter")
+    async def cover_letter(request: Request, application_id: str) -> dict[str, object]:
+        try:
+            record = _workspace(request).start_cover_letter(application_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {"application": record.model_dump(mode="json")}
+
+    @app.put("/api/applications/{application_id}/cover-letter")
+    async def edit_cover_letter(
+        request: Request, application_id: str, payload: CoverLetterEdit
+    ) -> dict[str, object]:
+        try:
+            record = _workspace(request).save_cover_letter(application_id, payload.text)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {"application": record.model_dump(mode="json")}
+
+    @app.get("/api/applications/{application_id}/cover-letter.{kind}")
+    async def cover_letter_file(request: Request, application_id: str, kind: str) -> Response:
+        if kind not in {"docx", "txt"}:
+            raise HTTPException(status_code=404, detail="Unknown cover letter format.")
+        try:
+            data, media_type, filename = _workspace(request).cover_letter_file(application_id, kind)
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return Response(
+            data,
+            media_type=media_type,
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
 
     @app.patch("/api/applications/{application_id}/tracker")
     async def tracker(

@@ -921,12 +921,129 @@ function renderApplyWorkflow(detail) {
   }
   const draft = record.email_draft;
   if ($("email-draft")) $("email-draft").value = draft ? draft.body : "";
-  const link = $("mailto-link");
-  if (link) {
-    link.hidden = !draft;
-    if (draft) {
-      link.href = `mailto:${encodeURIComponent(draft.to)}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`;
+  $("email-actions").hidden = !draft;
+  const hint = $("email-hint");
+  hint.hidden = !draft;
+  if (draft) {
+    $("mailto-link").href = `mailto:${encodeURIComponent(draft.to)}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`;
+    $("eml-link").href = `/api/applications/${record.id}/email.eml`;
+    const hasResume = (record.artifacts || []).some((item) =>
+      ["resume.pdf", "resume.docx"].includes(item.filename),
+    );
+    hint.textContent = hasResume
+      ? "Nothing is sent from here. The downloaded email already has your resume (and cover letter, if written) attached: open it in Outlook, or in Apple Mail use Message > Send Again. \"Open in email client\" can't carry attachments, so attach the resume yourself there."
+      : "Nothing is sent from here. Generate the resume first if you want it attached to the downloaded email.";
+  }
+  renderCoverLetter(record);
+  renderPrefillAvailability();
+}
+
+function extensionInstalled() {
+  return document.documentElement.dataset.jobAssistExtension === "1";
+}
+
+function renderPrefillAvailability() {
+  const installed = extensionInstalled();
+  $("prefill-form").hidden = !installed;
+  $("prefill-hint").hidden = installed;
+}
+
+function renderCoverLetter(record) {
+  const letter = record.cover_letter;
+  const writing = letter && letter.status === "writing";
+  const ready = letter && letter.status === "ready";
+  const button = $("write-cover-letter");
+  button.disabled = Boolean(writing) || !["analyzed", "generated"].includes(record.status);
+  button.textContent = writing ? "Writing..." : ready ? "Rewrite cover letter" : "Write cover letter";
+  const status = $("cover-letter-status");
+  if (writing) status.textContent = "Writing from your evidence. This can take a minute or two.";
+  else if (letter && letter.status === "error") status.textContent = letter.message;
+  else if (ready) status.textContent = letter.message || "Every sentence passed the truthfulness checks.";
+  else status.textContent = "Written only from your resume evidence";
+  const text = $("cover-letter-text");
+  if (text.dataset.appId !== record.id) {
+    text.dataset.appId = record.id || "";
+    text.dataset.dirty = "";
+    text.value = "";
+  }
+  if (ready && document.activeElement !== text && text.dataset.dirty !== "1") {
+    text.value = letter.text;
+  }
+  text.hidden = !ready;
+  for (const id of ["save-cover-letter", "copy-cover-letter", "cover-letter-docx", "cover-letter-txt"]) {
+    $(id).hidden = !ready;
+  }
+  if (ready) {
+    $("cover-letter-docx").href = `/api/applications/${record.id}/cover-letter.docx`;
+    $("cover-letter-txt").href = `/api/applications/${record.id}/cover-letter.txt`;
+  }
+  const removed = (ready && letter.removed) || [];
+  $("cover-letter-removed").hidden = !removed.length;
+  const list = $("cover-letter-removed-list");
+  clear(list);
+  removed.forEach((sentence) => list.appendChild(el("li", "micro", sentence)));
+  if (writing) scheduleCoverLetterPoll(record.id);
+}
+
+let coverLetterTimer = null;
+
+function scheduleCoverLetterPoll(applicationId) {
+  if (coverLetterTimer) return;
+  coverLetterTimer = setTimeout(async () => {
+    coverLetterTimer = null;
+    if (state.currentId !== applicationId) return;
+    try {
+      const detail = await api(`/api/applications/${applicationId}`);
+      if (state.currentId !== applicationId) return;
+      state.detail = detail;
+      renderCoverLetter(detail.record || {});
+      const letter = (detail.record || {}).cover_letter;
+      if (letter && letter.status === "ready") showNotice("Cover letter ready. Review it before using it.", "success");
+      if (letter && letter.status === "error") showNotice(letter.message, "error");
+    } catch (error) {
+      showNotice(error.message, "error");
     }
+  }, 2500);
+}
+
+async function writeCoverLetter() {
+  if (!state.currentId) return;
+  try {
+    const data = await api(`/api/applications/${state.currentId}/cover-letter`, {
+      method: "POST",
+      body: "{}",
+    });
+    $("cover-letter-text").dataset.dirty = "";
+    state.detail.record = data.application;
+    renderCoverLetter(data.application);
+  } catch (error) {
+    showNotice(error.message, "error");
+  }
+}
+
+async function saveCoverLetter() {
+  if (!state.currentId) return;
+  try {
+    const data = await api(`/api/applications/${state.currentId}/cover-letter`, {
+      method: "PUT",
+      body: JSON.stringify({ text: $("cover-letter-text").value }),
+    });
+    $("cover-letter-text").dataset.dirty = "";
+    state.detail.record = data.application;
+    renderCoverLetter(data.application);
+    showNotice("Cover letter edits saved.", "success");
+  } catch (error) {
+    showNotice(error.message, "error");
+  }
+}
+
+async function copyCoverLetter() {
+  try {
+    await navigator.clipboard.writeText($("cover-letter-text").value);
+    showNotice("Cover letter copied.", "success");
+  } catch {
+    $("cover-letter-text").select();
+    showNotice("Select-all done; press Cmd+C to copy.", "warning");
   }
 }
 
@@ -1849,11 +1966,7 @@ async function createOutreach() {
     });
     const detail = await api(`/api/applications/${state.currentId}`);
     renderDetail(detail);
-    if (data.mailto) {
-      const link = $("mailto-link");
-      link.href = data.mailto;
-      link.hidden = false;
-    }
+    if (data.mailto) $("mailto-link").href = data.mailto;
     showNotice("Email drafted. Review it before sending.", "success");
   } catch (error) {
     showNotice(error.message, "error");
@@ -2696,6 +2809,19 @@ $("tracker-status").addEventListener("change", setTrackerStatus);
 $("add-contact").addEventListener("click", saveContact);
 $("draft-outreach").addEventListener("click", createOutreach);
 $("prefill-form").addEventListener("click", sendPrefill);
+$("write-cover-letter").addEventListener("click", writeCoverLetter);
+$("save-cover-letter").addEventListener("click", saveCoverLetter);
+$("copy-cover-letter").addEventListener("click", copyCoverLetter);
+$("cover-letter-text").addEventListener("input", () => {
+  $("cover-letter-text").dataset.dirty = "1";
+});
+// The Chrome extension marks the page when its content script loads, which can be after this
+// script runs; it also posts a ready message so the fill button appears without a reload.
+window.addEventListener("message", (event) => {
+  if (event.source !== window || event.origin !== window.location.origin) return;
+  if (event.data && event.data.type === "JOB_ASSIST_EXTENSION_READY") renderPrefillAvailability();
+});
+renderPrefillAvailability();
 document.querySelectorAll("[data-oauth-provider]").forEach((button) => {
   button.addEventListener("click", () => connectProvider(button.dataset.oauthProvider));
 });

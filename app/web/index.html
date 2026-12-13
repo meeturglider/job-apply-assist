@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="job-assist-portal" content="1">
   <title>Job Apply Assist</title>
   <link rel="stylesheet" href="/static/styles.css">
 </head>
@@ -753,10 +754,33 @@
           </label>
           <div class="source-actions">
             <button class="ghost-button" id="draft-outreach" type="button">Draft email</button>
-            <button class="ghost-button" id="prefill-form" type="button">Fill open application</button>
+            <button class="ghost-button" id="prefill-form" type="button" hidden title="Sends your details to the Job Assist Chrome extension. Open the application page and click the extension icon to fill it. Nothing is submitted.">Fill open application</button>
           </div>
+          <p class="micro" id="prefill-hint">To fill application forms, load the Chrome extension from the <code>extension/</code> folder and reload this page.</p>
           <textarea id="email-draft" class="note-input" rows="8" readonly placeholder="Email draft appears here"></textarea>
-          <a id="mailto-link" class="ghost-button" href="#" hidden>Open in email client</a>
+          <div class="source-actions" id="email-actions" hidden>
+            <a id="eml-link" class="ghost-button" href="#" download>Download email with attachments</a>
+            <a id="mailto-link" class="ghost-button" href="#">Open in email client</a>
+          </div>
+          <p class="micro" id="email-hint" hidden></p>
+          <div class="cover-letter" id="cover-letter-block">
+            <div class="panel-heading">
+              <h3>Cover letter</h3>
+              <span class="micro" id="cover-letter-status">Written only from your resume evidence</span>
+            </div>
+            <div class="source-actions">
+              <button class="ghost-button" id="write-cover-letter" type="button">Write cover letter</button>
+              <button class="ghost-button" id="save-cover-letter" type="button" hidden>Save edits</button>
+              <button class="ghost-button" id="copy-cover-letter" type="button" hidden>Copy</button>
+              <a class="ghost-button" id="cover-letter-docx" href="#" download hidden>Download Word</a>
+              <a class="ghost-button" id="cover-letter-txt" href="#" download hidden>Download text</a>
+            </div>
+            <textarea id="cover-letter-text" class="note-input" rows="14" hidden></textarea>
+            <details id="cover-letter-removed" hidden>
+              <summary class="micro">Sentences removed by the truthfulness checks</summary>
+              <ul id="cover-letter-removed-list"></ul>
+            </details>
+          </div>
         </div>
 
         <div class="action-bar">
