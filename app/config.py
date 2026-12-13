@@ -62,8 +62,8 @@ class Settings(BaseSettings):
     nlp_threshold: float = Field(default=0.4, ge=0, le=1)
 
     master_resume_path: Path = Path("MASTER_RESUME.md")
-    # Portal mode only: the account email that may use MASTER_RESUME_PATH as its default resume.
-    # Empty means no portal account sees the master resume.
+    # Portal mode only: comma-separated account emails that may use MASTER_RESUME_PATH as their
+    # default resume (one person signing in with different providers). Empty means none.
     master_resume_owner: str = ""
     portfolio_enabled: bool = True
     portfolio_base_url: str = "https://hari.is-a.dev"
@@ -120,8 +120,12 @@ class Settings(BaseSettings):
         )
 
     def owns_master_resume(self, email: str) -> bool:
-        owner = self.master_resume_owner.strip().casefold()
-        return bool(owner) and email.strip().casefold() == owner
+        owners = {
+            entry.strip().casefold()
+            for entry in self.master_resume_owner.split(",")
+            if entry.strip()
+        }
+        return email.strip().casefold() in owners
 
     def can_register(self, email: str) -> bool:
         if not self.allow_registration:

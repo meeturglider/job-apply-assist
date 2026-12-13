@@ -175,6 +175,9 @@ def test_landing_page_explains_candidate_benefits() -> None:
     assert "function createToken" in script
     assert "function revokeToken" in script
     assert 'id="integration-panel"' in html
+    assert 'id="integration-checked"' in html
+    assert '"integration-refresh").addEventListener("click", refreshIntegrationNow)' in script
+    assert "INTEGRATION_POLL_MS" in script
     assert "function refreshIntegration" in script
     assert "state.oauthProviders = Array.isArray(config.oauth_providers)" in script
     assert "/api/auth/oauth/${provider}/start" in script

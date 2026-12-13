@@ -180,6 +180,12 @@ textarea {
   padding: 22px 26px 60px;
 }
 
+.integration-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 #analyze-button.attention {
   box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.55);
   transition: box-shadow 200ms ease;

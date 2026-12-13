@@ -2319,6 +2319,22 @@ function integrationJobItem(job) {
   return item;
 }
 
+// JobScout calls this app; the app cannot call JobScout. The panel re-reads what it shared.
+const INTEGRATION_POLL_MS = 60_000;
+
+async function refreshIntegrationNow() {
+  const button = $("integration-refresh");
+  button.disabled = true;
+  button.textContent = "Refreshing...";
+  await refreshIntegration();
+  button.disabled = false;
+  button.textContent = "Refresh";
+}
+
+function integrationPanelVisible() {
+  return !document.hidden && !$("integration-panel").hidden && Boolean(state.accountEmail);
+}
+
 async function refreshIntegration() {
   const panel = $("integration-panel");
   if (!state.portalMode || !state.accountEmail) {
@@ -2331,6 +2347,7 @@ async function refreshIntegration() {
   const list = $("integration-jobs");
   try {
     const data = await api("/api/account/integrations");
+    $("integration-checked").textContent = `Checked ${formatWhen(new Date().toISOString())}`;
     clear(list);
     if (!data.token_count) {
       status.textContent = "Not connected";
@@ -2477,7 +2494,13 @@ $("token-dialog-close").addEventListener("click", () => {
   $("token-dialog").close();
   refreshIntegration();
 });
-$("integration-refresh").addEventListener("click", refreshIntegration);
+$("integration-refresh").addEventListener("click", refreshIntegrationNow);
+window.setInterval(() => {
+  if (integrationPanelVisible()) refreshIntegration();
+}, INTEGRATION_POLL_MS);
+document.addEventListener("visibilitychange", () => {
+  if (integrationPanelVisible()) refreshIntegration();
+});
 $("token-form").addEventListener("submit", createToken);
 $("token-copy").addEventListener("click", async () => {
   try {

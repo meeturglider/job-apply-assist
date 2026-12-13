@@ -150,8 +150,8 @@ resumes are stored as `data/profile/resume.md`; **Use master resume** restores `
 Additional URLs are fetched with the same SSRF controls as job URLs, are attached to that
 application record for reproducibility, and are never treated as persistent source defaults.
 Portal mode uses **Clear resume** instead; the uploaded resume belongs to that account's
-workspace. The account whose email matches `MASTER_RESUME_OWNER` keeps **Use master resume**
-and starts from `MASTER_RESUME.md` until it uploads a resume.
+workspace. Accounts whose email is listed in `MASTER_RESUME_OWNER` keep **Use master resume**
+and start from `MASTER_RESUME.md` until it uploads a resume.
 
 ### Integration API (JobScout and other local agents)
 
@@ -282,7 +282,7 @@ See `.env.example`. Key settings:
 | `NLP_CANDIDATE_LIMIT` | `80` | Maximum candidates passed to the review model. |
 | `NLP_THRESHOLD` | `0.4` | GLiNER entity confidence threshold. |
 | `MASTER_RESUME_PATH` | `MASTER_RESUME.md` | Canonical resume source. |
-| `MASTER_RESUME_OWNER` | empty | Portal mode: the one account email that gets `MASTER_RESUME_PATH` as its default resume and the **Use master resume** button. Other accounts never see it. |
+| `MASTER_RESUME_OWNER` | empty | Portal mode: comma-separated account emails that get `MASTER_RESUME_PATH` as their default resume and the **Use master resume** button, for example your Google and GitHub sign-in emails. Each sign-in email is a separate account with its own history and tokens. Other accounts never see it. |
 | `LOG_LEVEL` | `INFO` | Application log level. |
 | `SHARED_PASSWORD` | empty | Enables Basic auth when set; any username works. |
 | `RATE_LIMIT_PER_MINUTE` | `30` | Caps POST API requests per client per minute; `0` disables. |

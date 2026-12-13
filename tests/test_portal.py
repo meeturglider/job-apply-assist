@@ -552,3 +552,13 @@ def test_portal_master_resume_is_only_for_owner(tmp_path: Path, master_text: str
         cleared = guest.post("/api/profile/resume/reset", json={}, headers=guest_headers)
         assert cleared.status_code == 200
         assert cleared.json()["experience_count"] == 0
+
+
+def test_master_resume_owner_accepts_several_emails(tmp_path: Path, master_text: str) -> None:
+    settings = _portal_settings(
+        tmp_path, master_text, master_resume_owner=" me@gmail.example , Me@Outlook.example,"
+    )
+    assert settings.owns_master_resume("me@gmail.example")
+    assert settings.owns_master_resume("me@outlook.example")
+    assert not settings.owns_master_resume("someone@else.example")
+    assert not settings.owns_master_resume("")
