@@ -75,7 +75,7 @@ def test_landing_page_explains_candidate_benefits() -> None:
     assert html.count('class="icon-sprite"') == 1
     assert "landing-brand" not in html
     assert 'id="topbar-nav"' in html
-    assert 'id="topbar-actions"' in html
+    assert 'id="topbar-actions"' not in html
     assert html.index('class="topbar"') < html.index('id="topbar-nav"')
     assert 'id="landing-preview"' in html
     # One sign-in surface: the hero's provider buttons, reached from the nav "Sign in" button.
@@ -141,7 +141,7 @@ def test_landing_page_explains_candidate_benefits() -> None:
         assert f'href="{target}"' in html
     assert "OLLAMA_BASE_URL" in html
     assert 'id="nav-sign-in"' not in html
-    assert 'id="nav-cta"' in html
+    assert 'id="nav-cta"' not in html
     assert 'id="fresh-jobs"' in html
     assert 'id="fresh-jobs-form"' in html
     assert 'id="fresh-job-query"' in html
@@ -150,8 +150,10 @@ def test_landing_page_explains_candidate_benefits() -> None:
     assert "auth-password" not in html
     assert "auth-mode-toggle" not in html
     assert "New user? Create account" not in html
-    assert 'id="nav-cta" type="button">Sign in</button>' in html
-    assert "function openAuthForm" in script
+    # The sign-in tile sits above the preview; there is no second sign-in button.
+    assert html.index('id="social-login"') > html.index('class="landing-side"')
+    assert "landing-button" not in html
+    assert "function openAuthForm" not in script
     for removed in (
         "stageLandingInputs",
         "consumeLandingInputs",
@@ -187,14 +189,13 @@ def test_landing_page_explains_candidate_benefits() -> None:
     assert "state.jobsEnabled = Boolean(config.jobs_enabled)" in script
     assert "/api/jobs/recent?" in script
     assert '"/api/jobs/score"' in script
-    assert '$("nav-cta").addEventListener("click", openAuthForm)' in script
     assert '"preview-prev").addEventListener' in script
     assert '"preview-next").addEventListener' in script
     assert '"[data-oauth-provider]").forEach' in script
     assert '"hashchange", openHashDetails' in script
     assert "expand" not in script
     assert ".topbar-nav" in styles
-    assert ".topbar-actions" in styles
+    assert ".topbar-actions" not in styles
     assert ".social-login" in styles
     assert ".social-button" in styles
     assert ".provider-panel" not in styles

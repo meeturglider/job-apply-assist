@@ -116,13 +116,6 @@ textarea {
   color: var(--text);
 }
 
-.topbar-actions:not([hidden]) {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-left: auto;
-}
-
 .status-strip {
   display: flex;
   align-items: center;
@@ -1571,42 +1564,13 @@ details.evidence[open] summary::before {
   font-size: 9px;
 }
 
-.landing-button,
 .secondary-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 44px;
-  padding: 11px 18px;
-  border: 1px solid rgba(96, 165, 250, 0.5);
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--landing-accent-strong), #1d4ed8);
-  color: #fff;
+  display: inline-block;
+  margin-top: 24px;
+  color: var(--landing-muted);
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
-  cursor: pointer;
-  box-shadow: 0 12px 32px rgba(37, 99, 235, 0.22);
-  transition: transform 120ms ease, border-color 120ms ease, background 120ms ease;
-}
-
-.landing-button:hover {
-  transform: translateY(-1px);
-  border-color: var(--landing-accent);
-}
-
-.landing-button-small {
-  min-height: 36px;
-  padding: 7px 13px;
-  font-size: 12px;
-}
-
-.secondary-action {
-  border-color: transparent;
-  background: transparent;
-  color: var(--landing-muted);
-  box-shadow: none;
 }
 
 .secondary-action:hover {
@@ -1649,8 +1613,7 @@ details.evidence[open] summary::before {
 }
 
 .social-login {
-  max-width: 520px;
-  margin-top: 32px;
+  margin-bottom: 16px;
   padding: 18px;
   border: 1px solid var(--landing-line);
   border-radius: 14px;
@@ -1703,11 +1666,6 @@ details.evidence[open] summary::before {
 .social-button:focus-visible {
   border-color: var(--landing-accent);
   background: rgba(96, 165, 250, 0.1);
-}
-
-.social-login + .secondary-action {
-  margin-top: 12px;
-  padding-left: 0;
 }
 
 .provider-google {
@@ -2253,10 +2211,6 @@ details.evidence[open] summary::before {
     padding-bottom: 4px;
   }
 
-  body.landing-mode .topbar-actions:not([hidden]) {
-    margin-left: auto;
-  }
-
   .landing-hero {
     padding-bottom: 56px;
   }
@@ -2310,7 +2264,6 @@ details.evidence[open] summary::before {
     scroll-behavior: auto;
   }
 
-  .landing-button,
   .social-button {
     transition: none;
   }

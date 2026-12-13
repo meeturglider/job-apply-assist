@@ -18,7 +18,8 @@ from app.config import Settings
 from app.jd.analyze import extract_job_candidates, finalize_job_candidates
 from app.jd.contacts import extract_contacts
 from app.jd.extractor import JobExtraction, extract_job, manual_job_text
-from app.jd.fetcher import FetchError, ManualPasteRequired, fetch_job_page
+from app.jd.fetcher import FetchError, ManualPasteRequired, fetch_job_page, fetch_public_text
+from app.jd.oracle_hcm import oracle_hcm_api_url, oracle_hcm_extraction
 from app.llm import OllamaClient
 from app.matching.matcher import literal_keyword_presence
 from app.matching.provenance import attach_analysis_provenance
@@ -628,6 +629,19 @@ class ApplicationService:
             return manual_job_text(text, url)
         if not url.strip():
             raise FetchError("Provide a job URL or paste the job description text.")
+        api_url = oracle_hcm_api_url(url)
+        if api_url:
+            # Oracle Recruiting pages are script-rendered; read the posting from its public API.
+            response = await fetch_public_text(api_url, self.settings, accept="application/json")
+            try:
+                payload = json.loads(response.html)
+            except json.JSONDecodeError as exc:
+                raise ManualPasteRequired(
+                    "The Oracle careers site returned an unreadable response. "
+                    "Paste the job description text instead.",
+                    url,
+                ) from exc
+            return oracle_hcm_extraction(payload, url.strip())
         fetched = await fetch_job_page(url, self.settings)
         extraction = extract_job(fetched.html, fetched.final_url)
         extraction.warnings.extend(fetched.warnings)

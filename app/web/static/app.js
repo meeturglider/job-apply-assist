@@ -2050,7 +2050,6 @@ function openHashDetails() {
 function setLandingChrome(visible) {
   document.body.classList.toggle("landing-mode", visible);
   $("topbar-nav").hidden = !visible;
-  $("topbar-actions").hidden = !visible;
 }
 
 function showAuthPanel(message = "") {
@@ -2059,14 +2058,6 @@ function showAuthPanel(message = "") {
   $("workspace").hidden = true;
   $("status-strip").hidden = true;
   setProviderNote(message);
-}
-
-function openAuthForm() {
-  // The hero's provider buttons are the only sign-in surface; bring them into view.
-  const panel = $("social-login");
-  panel.scrollIntoView({ behavior: "smooth", block: "center" });
-  const first = panel.querySelector("[data-oauth-provider]:not([hidden])");
-  if (first) first.focus({ preventScroll: true });
 }
 
 function startNewSession() {
@@ -2455,7 +2446,6 @@ $("tracker-status").addEventListener("change", setTrackerStatus);
 $("add-contact").addEventListener("click", saveContact);
 $("draft-outreach").addEventListener("click", createOutreach);
 $("prefill-form").addEventListener("click", sendPrefill);
-$("nav-cta").addEventListener("click", openAuthForm);
 document.querySelectorAll("[data-oauth-provider]").forEach((button) => {
   button.addEventListener("click", () => connectProvider(button.dataset.oauthProvider));
 });
