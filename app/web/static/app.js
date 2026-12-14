@@ -768,12 +768,23 @@ async function saveApplicationNotes(entries) {
   showNotice("Evidence notes saved. Reanalyze when you're ready.", "success");
 }
 
+// Notes are linked to a requirement by its wording. Earlier versions cut saved targets to
+// 120 characters, so a note saved then still belongs to the requirement it starts.
+const LEGACY_NOTE_TARGET_LENGTH = 120;
+
+function sameNoteTarget(noteTarget, target) {
+  const saved = String(noteTarget || "").split(/\s+/).join(" ").trim();
+  const wanted = String(target || "").split(/\s+/).join(" ").trim();
+  if (saved === wanted) return true;
+  return saved.length === LEGACY_NOTE_TARGET_LENGTH && wanted.startsWith(saved);
+}
+
 function noteEditor(target) {
   const wrapper = document.createElement("details");
   wrapper.className = "note-editor";
   wrapper.appendChild(el("summary", "", "Add evidence note"));
   const body = el("div", "note-editor-body");
-  const existing = currentNotes().find((note) => note.target === target);
+  const existing = currentNotes().find((note) => sameNoteTarget(note.target, target));
   const textarea = document.createElement("textarea");
   textarea.className = "note-input";
   textarea.rows = 3;
@@ -800,7 +811,7 @@ function noteEditor(target) {
     save.disabled = true;
     try {
       const entries = currentNotes()
-        .filter((note) => note.target !== target)
+        .filter((note) => !sameNoteTarget(note.target, target))
         .map((note) => ({ target: note.target, text: note.text }));
       entries.push({ target, text });
       await saveApplicationNotes(entries);
@@ -818,7 +829,7 @@ function noteEditor(target) {
       remove.disabled = true;
       try {
         const entries = currentNotes()
-          .filter((note) => note.target !== target)
+          .filter((note) => !sameNoteTarget(note.target, target))
           .map((note) => ({ target: note.target, text: note.text }));
         await saveApplicationNotes(entries);
       } catch (error) {
@@ -1263,7 +1274,7 @@ function renderSkillLists(analysis) {
     const item = el("div", "gap-item");
     const line = skillLine(match);
     const body = line.lastElementChild;
-    const note = currentNotes().find((entry) => entry.target === match.skill);
+    const note = currentNotes().find((entry) => sameNoteTarget(entry.target, match.skill));
     if (note) body.appendChild(el("div", "micro note-status", `${note.status}: ${note.reason}`));
     body.appendChild(noteEditor(match.skill));
     item.appendChild(line);

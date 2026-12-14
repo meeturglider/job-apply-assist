@@ -76,6 +76,7 @@ def test_ui_exposes_portal_and_extension_controls() -> None:
     assert '<option value="interviewing">Interviewing</option>' in html
     assert "function renderTracker" in script and '"tracker"' in script
     assert 'el("div", "gap-item")' in script  # a gap's note editor sits inside its item
+    assert "function sameNoteTarget" in script and "note.target === target" not in script
     assert "X-CSRF-Token" in script
     assert "pruneResumeDrafts" in script
     assert "JOB_ASSIST_PREFILL" in script

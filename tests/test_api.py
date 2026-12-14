@@ -167,7 +167,10 @@ def test_notes_endpoint_validates_and_blocks_generation(tmp_path: Path) -> None:
             },
         )
         assert long_note.status_code == 200
-        assert long_note.json()["application"]["notes"][0]["target"] == long_target[:120]
+        # The full requirement is kept: a shortened target no longer matches its requirement.
+        saved_target = long_note.json()["application"]["notes"][0]["target"]
+        assert saved_target == " ".join(long_target.split())
+        assert len(saved_target) > 120
 
         assert client.post(f"{url}/generate", json={}).status_code == 409
         assert client.post(f"{url}/revalidate", json={}).status_code == 409

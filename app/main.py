@@ -329,7 +329,9 @@ def _clean_notes(values: list[NoteInput]) -> list[dict[str, str]]:
     cleaned: list[dict[str, str]] = []
     seen: set[tuple[str, str]] = set()
     for item in values:
-        target = " ".join(item.target.split())[:120]
+        # Never shorten the target: a note is linked to its requirement by the exact wording,
+        # and requirement sentences are often longer than 120 characters.
+        target = " ".join(item.target.split())
         text = " ".join(item.text.split())[:2000]
         if len(target) < 1 or len(text) < 10:
             raise HTTPException(
