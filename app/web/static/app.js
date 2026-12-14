@@ -1258,10 +1258,16 @@ function renderSkillLists(analysis) {
   matched.forEach((match) => matchedList.appendChild(skillLine(match)));
   if (!gaps.length) gapList.appendChild(el("div", "muted", "No gaps detected."));
   gaps.forEach((match) => {
-    gapList.appendChild(skillLine(match));
-    const note = currentNotes().find((item) => item.target === match.skill);
-    if (note) gapList.appendChild(el("div", "micro note-status", `${note.status}: ${note.reason}`));
-    gapList.appendChild(noteEditor(match.skill));
+    // The note belongs to this requirement: keep it under the requirement's own text,
+    // inside the item, so the divider falls after the note and not before it.
+    const item = el("div", "gap-item");
+    const line = skillLine(match);
+    const body = line.lastElementChild;
+    const note = currentNotes().find((entry) => entry.target === match.skill);
+    if (note) body.appendChild(el("div", "micro note-status", `${note.status}: ${note.reason}`));
+    body.appendChild(noteEditor(match.skill));
+    item.appendChild(line);
+    gapList.appendChild(item);
   });
 }
 

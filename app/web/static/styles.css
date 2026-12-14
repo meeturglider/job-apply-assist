@@ -1074,6 +1074,26 @@ details.evidence[open] summary::before {
   font-size: 11px;
 }
 
+.gap-item {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.gap-item:last-child {
+  border-bottom: 0;
+}
+
+.gap-item .skill-line > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gap-item .note-editor {
+  margin-top: 6px;
+  border-top: 0;
+  padding-top: 0;
+}
+
 .note-editor-body {
   display: flex;
   flex-direction: column;
