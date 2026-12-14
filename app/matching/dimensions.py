@@ -109,7 +109,8 @@ STOPWORDS = {
 
 def tokens(value: str) -> set[str]:
     result: set[str] = set()
-    for token in re.findall(r"[a-z0-9+#.]+", value.casefold()):
+    for raw in re.findall(r"[a-z0-9+#.]+", value.casefold()):
+        token = raw.rstrip(".")  # a full stop ends the sentence; it is not part of the word
         if len(token) < 3 or token in STOPWORDS:
             continue
         if token.endswith("ing") and len(token) > 5:

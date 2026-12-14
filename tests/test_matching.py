@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import pytest
+
 from app.config import Settings
 from app.jd.analyze import analyze_job
 from app.llm import OllamaClient
@@ -305,3 +307,53 @@ async def test_analyze_job_builds_dimensioned_responsibilities() -> None:
     dimensions = {item.dimension for item in job.responsibility_requirements}
     assert {"leadership", "architecture"} <= dimensions
     assert all(item.category == "Responsibility" for item in job.responsibility_requirements)
+
+
+def test_requirement_sentences_are_scored_on_coverage_not_wording(
+    profile: CandidateProfile,
+) -> None:
+
+    supported = (
+        "Builds GCP landing zones with Terraform and Kubernetes for internal engineering teams."
+    )
+    foreign = "Experience managing COBOL mainframe payroll batch systems in banking."
+    other_cloud = "Experience with Azure DevOps and Azure OpenAI for production systems."
+    job = JobDescription(
+        title="Platform Engineer",
+        must_have=[Requirement(skill=text) for text in (supported, foreign, other_cloud)],
+    )
+    statuses = {match.skill: match.status for match in analyze_match(job, profile).matches}
+    # A sentence never appears word for word in a resume, yet the evidence covers this one.
+    assert statuses[supported] == "matched"
+    # The same kind of work ("managing ... systems") is not enough without the specifics.
+    assert statuses[foreign] == "missing"
+    # A sentence naming tools the candidate lacks is never fully matched.
+    assert statuses[other_cloud] != "matched"
+    categories = {match.skill: match.category for match in analyze_match(job, profile).matches}
+    assert categories[supported] != "Responsibility"  # still counts as a must-have
+
+
+def test_slow_keyword_suggestions_are_skipped_without_blocking(
+    profile: CandidateProfile, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    from app.matching import suggestions
+
+    class _SlowLLM:
+        enabled = True
+
+        async def json(self, *args: object, **kwargs: object) -> dict[str, object]:
+            await asyncio.sleep(5)
+            return {"suggestions": []}
+
+    monkeypatch.setattr(suggestions, "SUGGESTION_TIMEOUT_SECONDS", 0.05)
+    job = JobDescription(
+        title="x", must_have=[Requirement(skill="Snowflake")], keywords={"Snowflake": 1.0}
+    )
+    analysis = analyze_match(job, profile)
+    result = asyncio.run(
+        suggestions.enrich_profile_suggestions(job, profile, analysis, _SlowLLM())  # type: ignore[arg-type]
+    )
+    assert any("Keyword suggestions skipped" in warning for warning in result.warnings)
+    assert result.score == analysis.score

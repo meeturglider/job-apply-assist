@@ -258,7 +258,12 @@ its own application database, profile directory and artifacts under `data/users/
 4. Match requirements against resume bullets, projects, certifications, and portfolio
    evidence for diagnostic review; the final score uses only generated-resume evidence.
 5. Score the final generated resume against must-have/nice-to-have coverage, responsibilities,
-   experience, education, and seniority. Keyword coverage stays diagnostic; certification weight
+   experience, education, and seniority. A requirement longer than six words is a sentence,
+   not a skill name: it is matched when the evidence shows the same kind of work, covers at
+   least 60% of its content words and has every tool it names (45% and half the tools for
+   partial), since no resume repeats a job description word for word. A requirement listed
+   twice (for example as a must-have and a responsibility) is shown once, with its best result.
+   Keyword coverage stays diagnostic; certification weight
    is redistributed when the JD asks for none, and incomplete extraction yields a provisional
    score.
 6. Keep portfolio, extra URL, and GitHub evidence in a separate profile-strength report so it

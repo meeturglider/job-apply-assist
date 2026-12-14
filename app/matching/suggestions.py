@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 
@@ -11,6 +12,8 @@ from app.prompts import load_prompt
 from app.skills import lexicon
 
 MAX_EVIDENCE_ITEMS = 80
+SUGGESTION_TIMEOUT_SECONDS = 180
+SUGGESTION_MAX_TOKENS = 3072
 MAX_SUGGESTIONS = 8
 
 
@@ -64,13 +67,26 @@ async def enrich_profile_suggestions(
         "evidence": [{"index": index, **item} for index, item in enumerate(evidence)],
     }
     try:
-        data = await llm.json(
-            load_prompt("profile_suggestions.md"),
-            json.dumps(payload, ensure_ascii=False),
-            schema=LLMProfileSuggestions,
-            operation="profile_suggest",
-            temperature=0.1,
+        # Suggestions are optional, so they get a short time budget and output cap: a busy or
+        # runaway model must not hold up the analysis for the full LLM timeout.
+        data = await asyncio.wait_for(
+            llm.json(
+                load_prompt("profile_suggestions.md"),
+                json.dumps(payload, ensure_ascii=False),
+                schema=LLMProfileSuggestions,
+                operation="profile_suggest",
+                temperature=0.1,
+                max_tokens=SUGGESTION_MAX_TOKENS,
+            ),
+            timeout=SUGGESTION_TIMEOUT_SECONDS,
         )
+    except TimeoutError:
+        warnings = [
+            *analysis.warnings,
+            f"Keyword suggestions skipped: the model did not answer within "
+            f"{SUGGESTION_TIMEOUT_SECONDS} seconds. Scores are unaffected.",
+        ]
+        return analysis.model_copy(update={"warnings": warnings})
     except Exception as exc:
         warnings = [*analysis.warnings, f"Semantic profile suggestions unavailable: {exc}"]
         return analysis.model_copy(update={"warnings": warnings})

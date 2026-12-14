@@ -203,3 +203,18 @@ def test_note_for_a_short_skill_name_must_still_mention_it(profile: CandidatePro
         profile, [AnalysisNote(target="Snowflake", text="I built data pipelines on my own.")]
     )
     assert decisions[0].status == "rejected"
+
+
+def test_note_saved_under_a_cut_off_target_still_scores_its_requirement(
+    profile: CandidateProfile,
+) -> None:
+    from app.matching.scorer import analyze_match
+    from app.models import JobDescription, Requirement
+
+    job = JobDescription(title="AI Architect", must_have=[Requirement(skill=_LONG_REQUIREMENT)])
+    legacy = AnalysisNote(target=_LONG_REQUIREMENT[:120], text=_LONG_NOTE)
+    noted, decisions = apply_notes(profile, [legacy])
+    assert decisions[0].status == "accepted"
+    match = analyze_match(job, noted).matches[0]
+    assert match.status == "matched"
+    assert match.evidence[0].text == _LONG_NOTE

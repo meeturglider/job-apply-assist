@@ -37,8 +37,23 @@ def _mentions(text: str, target: str, aliases: list[str]) -> bool:
 MAX_NAMED_TARGET_WORDS = 3
 
 
+NOTE_SOURCE_PREFIX = "User note · "
+# Notes saved before 2026-12-14 had their target cut to this many characters.
+LEGACY_TARGET_LENGTH = 120
+
+
 def note_source(target: str) -> str:
-    return f"User note · {' '.join(target.split())}"
+    return f"{NOTE_SOURCE_PREFIX}{' '.join(target.split())}"
+
+
+def note_target_matches(saved: str, requirement: str) -> bool:
+    """Whether a note saved for `saved` belongs to `requirement`: the same wording, or a
+    requirement the note's target was cut from when targets were shortened to 120 characters."""
+    saved_key = " ".join(saved.split()).casefold()
+    wanted = " ".join(requirement.split()).casefold()
+    if saved_key == wanted:
+        return True
+    return len(saved_key) == LEGACY_TARGET_LENGTH and wanted.startswith(saved_key)
 
 
 def apply_notes(

@@ -1256,9 +1256,26 @@ function skillLine(match) {
   return line;
 }
 
+const MATCH_RANK = { matched: 2, partial: 1, missing: 0 };
+
+// A job can list the same requirement twice, for example as a must-have and as a
+// responsibility. Show it once, with its best result.
+function uniqueMatches(matches) {
+  const best = new Map();
+  matches.forEach((match) => {
+    const key = String(match.skill || "").split(/\s+/).join(" ").trim().toLowerCase();
+    const current = best.get(key);
+    if (!current || (MATCH_RANK[match.status] ?? 0) > (MATCH_RANK[current.status] ?? 0)) {
+      best.set(key, match);
+    }
+  });
+  return [...best.values()];
+}
+
 function renderSkillLists(analysis) {
-  const matched = analysis.matches.filter((item) => item.status === "matched");
-  const gaps = analysis.matches.filter((item) => item.status !== "matched");
+  const unique = uniqueMatches(analysis.matches);
+  const matched = unique.filter((item) => item.status === "matched");
+  const gaps = unique.filter((item) => item.status !== "matched");
   $("matched-count").textContent = `${matched.length} matched`;
   $("missing-count").textContent = `${gaps.length} gaps`;
   const matchedList = $("matched-list");

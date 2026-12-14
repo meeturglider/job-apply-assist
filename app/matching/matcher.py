@@ -149,16 +149,81 @@ def _find_contradiction(requirement: Requirement, profile: CandidateProfile) -> 
     return matches[:3]
 
 
-def _note_evidence(requirement: Requirement, profile: CandidateProfile) -> list[Evidence]:
-    """Accepted user notes the user attached to this exact requirement."""
-    from app.profile.notes import note_source
+MAX_SKILL_NAME_WORDS = 6
 
-    wanted = note_source(requirement.skill).casefold()
+
+def _is_requirement_sentence(text: str) -> bool:
+    """A requirement longer than a skill name: a duty or qualification written as a sentence."""
+    return len(text.split()) > MAX_SKILL_NAME_WORDS
+
+
+# How much of a requirement sentence the profile must cover: the share of its content words
+# found anywhere in the evidence. Must-haves carry half the score, so the bar is higher than
+# for responsibilities: the same kind of work is not enough when the sentence's specifics
+# (domain, tools, scope) are absent. Tools the sentence names must also be in the profile.
+SENTENCE_MATCH_COVERAGE = 0.6
+SENTENCE_PARTIAL_COVERAGE = 0.45
+
+
+def _sentence_coverage(text: str, profile: CandidateProfile) -> float:
+    wanted = tokens(text)
+    if not wanted:
+        return 0.0
+    vocabulary = tokens(profile.summary)
+    for evidence in profile.all_evidence():
+        vocabulary |= tokens(evidence.text)
+    return len(wanted & vocabulary) / len(wanted)
+
+
+def _sentence_match(
+    requirement: Requirement, judged: Requirement, profile: CandidateProfile
+) -> SkillMatch:
+    base = _responsibility_match(judged, profile)
+    if base.evidence and all(item.origin == "user_note" for item in base.evidence):
+        base.category = requirement.category
+        return base  # the user's own note for this requirement
+    named = [canonical for canonical, _ in lexicon.find(requirement.skill)]
+    present = [canonical for canonical in named if keyword_presence(canonical, profile)]
+    tools_ratio = len(present) / len(named) if named else 1.0
+    coverage = _sentence_coverage(requirement.skill, profile)
+    if base.status != "missing" and coverage >= SENTENCE_MATCH_COVERAGE and tools_ratio == 1.0:
+        return _match(
+            requirement,
+            status="matched",
+            evidence_class="direct",
+            evidence=base.evidence,
+            confidence=0.85,
+            note="Evidence covers this requirement.",
+        )
+    if base.status != "missing" and coverage >= SENTENCE_PARTIAL_COVERAGE and tools_ratio >= 0.5:
+        return _match(
+            requirement,
+            status="partial",
+            evidence_class="adjacent",
+            evidence=base.evidence,
+            confidence=0.5,
+            note="Related evidence found, but not every part of this requirement is covered.",
+        )
+    return _match(
+        requirement,
+        status="missing",
+        evidence_class="unverified",
+        confidence=0.0,
+        note="No evidence covers this requirement's specifics; this is not proof of absence.",
+    )
+
+
+def _note_evidence(requirement: Requirement, profile: CandidateProfile) -> list[Evidence]:
+    """Accepted user notes the user attached to this requirement."""
+    from app.profile.notes import NOTE_SOURCE_PREFIX, note_target_matches
+
     return [
         item
         for items in profile.skills.values()
         for item in items
-        if item.origin == "user_note" and item.source.casefold() == wanted
+        if item.origin == "user_note"
+        and item.source.startswith(NOTE_SOURCE_PREFIX)
+        and note_target_matches(item.source.removeprefix(NOTE_SOURCE_PREFIX), requirement.skill)
     ]
 
 
@@ -505,6 +570,19 @@ def match_requirements(job: JobDescription, profile: CandidateProfile) -> list[S
             continue
         seen.add(key)
         contradiction = _find_contradiction(requirement, profile)
+        if _is_requirement_sentence(requirement.skill) and not contradiction:
+            # A sentence ("Leads as a player-coach by ...") never appears word for word in a
+            # resume, and one skill word inside it is not enough either, so it is judged on the
+            # kind of work and how much of its content the evidence covers. It keeps its own
+            # category, so it still counts as a must-have or nice-to-have.
+            judged = requirement
+            if requirement.dimension in {"", "technical"}:
+                # "technical" is the default for skills; let the sentence's own wording decide.
+                judged = requirement.model_copy(
+                    update={"dimension": classify_dimension(requirement.skill)}
+                )
+            matches.append(_sentence_match(requirement, judged, profile))
+            continue
         noted = _note_evidence(requirement, profile)
         direct = _find_direct(requirement, profile)
         if noted:
