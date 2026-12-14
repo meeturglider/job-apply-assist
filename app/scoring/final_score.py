@@ -128,6 +128,7 @@ def compute_final_score(
         total += points
         audit.append(
             ScoreAuditItem(
+                component="certifications",
                 requirement=", ".join(item.skill for item in job.certifications),
                 category="Certification",
                 importance="must_have",
@@ -149,6 +150,7 @@ def compute_final_score(
     else:
         audit.append(
             ScoreAuditItem(
+                component="certifications",
                 requirement="Certification requirement",
                 category="Certification",
                 importance="must_have",
@@ -269,6 +271,7 @@ def _component_audit(
     if name == "seniority":
         return [
             ScoreAuditItem(
+                component=name,
                 requirement="Seniority level support",
                 category="Seniority",
                 importance="must_have",
@@ -282,6 +285,7 @@ def _component_audit(
     if not requirements:
         return [
             ScoreAuditItem(
+                component=name,
                 requirement=f"{name.replace('_', ' ').title()} requirement",
                 category=name.replace("_", " ").title(),
                 importance="must_have",
@@ -302,6 +306,7 @@ def _component_audit(
         item_weight = max(getattr(requirement, "weight", 1.0), 0.5)
         items.append(
             ScoreAuditItem(
+                component=name,
                 requirement=skill,
                 category=getattr(requirement, "category", name),
                 importance=getattr(requirement, "importance", "must_have"),

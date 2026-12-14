@@ -306,3 +306,15 @@ def test_preview_links_open_in_a_new_tab() -> None:
     script = (Path(__file__).parents[1] / "app/web/static/app.js").read_text(encoding="utf-8")
     assert "function openPreviewLinksInNewTab" in script
     assert "preview.onload = openPreviewLinksInNewTab" in script
+
+
+def test_ui_shows_the_final_score_breakdown() -> None:
+    root = Path(__file__).parents[1]
+    html = (root / "app/web/index.html").read_text(encoding="utf-8")
+    script = (root / "app/web/static/app.js").read_text(encoding="utf-8")
+    styles = (root / "app/web/static/styles.css").read_text(encoding="utf-8")
+    assert 'id="score-audit-panel"' in html
+    assert "Final score breakdown" in html
+    assert "function renderScoreAudit" in script
+    assert "renderScoreAudit(hasScore ? finalScore : null)" in script
+    assert ".audit-tag.unsupported" in styles

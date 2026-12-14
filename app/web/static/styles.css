@@ -912,6 +912,81 @@ h3 {
   margin-top: 1px;
 }
 
+.score-audit-hint {
+  margin: 0 0 10px;
+  text-transform: none;
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+
+.score-audit {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.audit-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.audit-group-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.audit-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.audit-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.audit-requirement {
+  flex: 1;
+  min-width: 0;
+}
+
+.audit-tag {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  border: 1px solid currentColor;
+}
+
+.audit-tag.strong {
+  color: var(--green);
+}
+
+.audit-tag.partial {
+  color: var(--amber);
+}
+
+.audit-tag.unsupported,
+.audit-tag.contradicted {
+  color: var(--red);
+}
+
+.audit-points {
+  flex: 0 0 auto;
+  min-width: 52px;
+  text-align: right;
+  color: var(--faint);
+  font-size: 11px;
+}
+
 .evidence-list {
   display: flex;
   flex-direction: column;

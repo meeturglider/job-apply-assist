@@ -78,6 +78,10 @@ def test_final_score_audit_explains_every_point() -> None:
     assert cert.points == 0
     assert "redistributed" in cert.explanation
     assert "portfolio excluded" in result.summary
+    components = {item.component for item in result.audit}
+    assert {"must_have", "seniority", "certifications"} <= components
+    must = next(item for item in result.audit if item.component == "must_have")
+    assert must.requirement == "Agentic AI"
 
 
 def test_domain_experience_requires_dated_resume_evidence() -> None:

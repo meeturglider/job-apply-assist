@@ -328,6 +328,9 @@ class ScoreAuditItem(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     requirement: str
+    # Score component: must_have, nice_to_have, responsibilities, experience, education,
+    # seniority or certifications. Empty on scores saved before the field existed.
+    component: str = ""
     category: str
     importance: str
     status: str

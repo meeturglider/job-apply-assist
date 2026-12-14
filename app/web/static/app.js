@@ -1016,6 +1016,7 @@ function renderAnalysis(detail) {
   if (!musts.length) chips.appendChild(el("span", "chip", "No must-have skills detected"));
 
   renderBreakdown(analysis);
+  renderScoreAudit(hasScore ? finalScore : null);
   renderSkillLists(analysis);
   renderEvidence(analysis);
   renderProvenance(detail);
@@ -1243,6 +1244,94 @@ function renderBreakdown(analysis) {
       container.appendChild(card);
     });
   }
+}
+
+const SCORE_COMPONENTS = [
+  ["must_have", "Must-have"],
+  ["nice_to_have", "Nice-to-have"],
+  ["responsibilities", "Responsibilities"],
+  ["experience", "Experience"],
+  ["education", "Education"],
+  ["seniority", "Seniority"],
+  ["certifications", "Certifications"],
+];
+
+const AUDIT_CLASSES = {
+  strong: { label: "Strong", dot: "matched" },
+  partial: { label: "Partial", dot: "partial" },
+  unsupported: { label: "Unsupported", dot: "missing" },
+  contradicted: { label: "Contradicted", dot: "missing" },
+};
+
+// Same thresholds as the final score's own counts (final_score._counts).
+function auditClass(item) {
+  const credit = Number(item.credit) || 0;
+  if (item.evidence_class === "contradicted" || credit < 0) return "contradicted";
+  if (credit >= 1) return "strong";
+  if (credit > 0) return "partial";
+  return "unsupported";
+}
+
+// Placeholder rows for a part of the job with no requirements: they hold neutral credit,
+// and are not requirements to check.
+function isNeutralAuditItem(item) {
+  return /no explicit .* requirement|no certification requirement/i.test(item.explanation || "");
+}
+
+function auditLine(item) {
+  const kind = auditClass(item);
+  const line = el("div", `skill-line audit-line ${AUDIT_CLASSES[kind].dot}`);
+  line.appendChild(el("span", "skill-dot"));
+  const body = el("div", "audit-body");
+  const head = el("div", "audit-head");
+  head.appendChild(el("span", "audit-requirement", item.requirement));
+  head.appendChild(el("span", `audit-tag ${kind}`, AUDIT_CLASSES[kind].label));
+  head.appendChild(el("span", "audit-points", `${(Number(item.points) || 0).toFixed(1)} pts`));
+  body.appendChild(head);
+  if (item.explanation) body.appendChild(el("span", "skill-note", item.explanation));
+  const evidence = (item.evidence || []).find((entry) => entry.text);
+  if (evidence) {
+    const source = evidence.source ? `${evidence.source}: ` : "";
+    body.appendChild(el("span", "skill-note audit-evidence", `Resume: ${source}${evidence.text}`));
+  }
+  line.appendChild(body);
+  return line;
+}
+
+function renderScoreAudit(finalScore) {
+  const panel = $("score-audit-panel");
+  const container = $("score-audit");
+  if (!panel || !container) return;
+  clear(container);
+  const items = (finalScore?.audit || []).filter((item) => !isNeutralAuditItem(item));
+  panel.hidden = !items.length;
+  if (!items.length) return;
+  const totals = { strong: 0, partial: 0, unsupported: 0, contradicted: 0 };
+  items.forEach((item) => {
+    totals[auditClass(item)] += 1;
+  });
+  const parts = [`${totals.strong} strong`, `${totals.partial} partial`, `${totals.unsupported} unsupported`];
+  if (totals.contradicted) parts.push(`${totals.contradicted} contradicted`);
+  $("score-audit-summary").textContent = parts.join(" · ");
+
+  const known = new Set(SCORE_COMPONENTS.map(([key]) => key));
+  const groups = [...SCORE_COMPONENTS, ["", "Other requirements"]];
+  groups.forEach(([key, label]) => {
+    const members = items.filter((item) =>
+      key ? item.component === key : !known.has(item.component || ""),
+    );
+    if (!members.length) return;
+    const order = { contradicted: 0, unsupported: 1, partial: 2, strong: 3 };
+    members.sort((a, b) => order[auditClass(a)] - order[auditClass(b)]);
+    const group = el("div", "audit-group");
+    const heading = el("div", "audit-group-heading");
+    heading.appendChild(el("span", "", label));
+    const earned = members.reduce((sum, item) => sum + (Number(item.points) || 0), 0);
+    heading.appendChild(el("span", "micro", `${earned.toFixed(1)} pts`));
+    group.appendChild(heading);
+    members.forEach((item) => group.appendChild(auditLine(item)));
+    container.appendChild(group);
+  });
 }
 
 function skillLine(match) {
