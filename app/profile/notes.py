@@ -31,6 +31,16 @@ def _mentions(text: str, target: str, aliases: list[str]) -> bool:
     return False
 
 
+# A target of at most this many words is a skill name ("Kubernetes", "CI/CD"), and the note
+# must mention it. A longer target is a requirement sentence the user attached the note to;
+# nobody restates a whole responsibility in their own evidence, so the link is the target.
+MAX_NAMED_TARGET_WORDS = 3
+
+
+def note_source(target: str) -> str:
+    return f"User note · {' '.join(target.split())}"
+
+
 def apply_notes(
     profile: CandidateProfile, notes: list[AnalysisNote]
 ) -> tuple[CandidateProfile, list[AnalysisNote]]:
@@ -47,7 +57,8 @@ def apply_notes(
             continue
         canonical = lexicon.canonicalize(target) or target
         aliases = lexicon.aliases_for(canonical)
-        if not _mentions(note.text, target, aliases):
+        names_skill = len(target.split()) <= MAX_NAMED_TARGET_WORDS
+        if names_skill and not _mentions(note.text, target, aliases):
             decisions.append(
                 note.model_copy(
                     update={
@@ -58,7 +69,7 @@ def apply_notes(
             )
             continue
         evidence = Evidence(
-            source=f"User note · {target}",
+            source=note_source(target),
             text=note.text.strip(),
             origin="user_note",
             origin_label="User note",

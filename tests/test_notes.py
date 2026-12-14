@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from app.config import Settings
-from app.models import AnalysisNote, TailoredResume
+from app.models import AnalysisNote, CandidateProfile, TailoredResume
 from app.profile.master_resume import parse_master_resume_text
 from app.profile.notes import apply_notes
 from app.service import ApplicationService
@@ -157,3 +157,49 @@ async def _wait(service: ApplicationService, application_id: str, terminal: set[
             return record.status
         await asyncio.sleep(0.05)
     raise AssertionError("Timed out waiting for background task.")
+
+
+_LONG_REQUIREMENT = (
+    "Drives the application of AI across the full product development lifecycle, from idea and "
+    "discovery through architecture, engineering, testing, implementation, production "
+    "deployment, and continuous improvement."
+)
+_LONG_NOTE = (
+    "I ideated, built and developed the entire CORE architecture and its infrastructure on my "
+    "own, and set up its CI/CD with Cloud Build, Secure Source Manager and Cloud Run."
+)
+
+
+def test_note_on_a_requirement_sentence_is_accepted_and_scores_it(
+    profile: CandidateProfile,
+) -> None:
+    from app.matching.scorer import analyze_match
+    from app.models import JobDescription, Requirement
+    from app.tailoring.selection import resume_skill_candidates
+
+    job = JobDescription(
+        title="AI Architect",
+        must_have=[Requirement(skill=_LONG_REQUIREMENT)],
+        responsibility_requirements=[Requirement(skill=_LONG_REQUIREMENT + " Again.")],
+    )
+    before = {match.skill: match.status for match in analyze_match(job, profile).matches}
+    assert set(before.values()) == {"missing"}
+
+    notes = [
+        AnalysisNote(target=_LONG_REQUIREMENT, text=_LONG_NOTE),
+        AnalysisNote(target=_LONG_REQUIREMENT + " Again.", text=_LONG_NOTE),
+    ]
+    noted, decisions = apply_notes(profile, notes)
+    assert [decision.status for decision in decisions] == ["accepted", "accepted"]
+    after = analyze_match(job, noted).matches
+    assert all(match.status == "matched" for match in after)
+    assert all(match.evidence[0].text == _LONG_NOTE for match in after)
+    # The sentence is evidence for the requirement, never a skill on the resume.
+    assert _LONG_REQUIREMENT not in resume_skill_candidates(noted, job)
+
+
+def test_note_for_a_short_skill_name_must_still_mention_it(profile: CandidateProfile) -> None:
+    _, decisions = apply_notes(
+        profile, [AnalysisNote(target="Snowflake", text="I built data pipelines on my own.")]
+    )
+    assert decisions[0].status == "rejected"

@@ -42,7 +42,8 @@ def _job() -> JobDescription:
 def _resume(profile: CandidateProfile) -> TailoredResume:
     return TailoredResume(
         header=ResumeHeader(name=profile.identity.name, title="Senior Platform Engineer"),
-        summary="Platform engineer with 8+ years of experience.",
+        # Derived from the profile: its "Present" role adds a year as the calendar moves on.
+        summary=f"Platform engineer with {round(profile.experience_years)}+ years of experience.",
         skills=[SkillGroup(category="Cloud", items=["Kubernetes", "Terraform", "COBOL"])],
         experience=[
             ResumeExperience(

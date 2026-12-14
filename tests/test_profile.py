@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from app.models import CandidateProfile
 
 
@@ -20,8 +22,20 @@ def test_parses_identity_experience_and_skills(profile: CandidateProfile) -> Non
     assert profile.education[0].degree == "B.Tech in Computer Science"
 
 
-def test_duration_warning_is_not_raised_for_consistent_text(master_text: str) -> None:
+def test_duration_warning_is_not_raised_for_consistent_text(
+    master_text: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from datetime import date
+
+    from app.profile import master_resume
     from app.profile.master_resume import parse_master_resume_text
+
+    class _June2026(date):
+        @classmethod
+        def today(cls) -> date:  # "Present" must not drift with the calendar
+            return date(2026, 6, 1)
+
+    monkeypatch.setattr(master_resume, "date", _June2026)
 
     text = master_text.replace("Jan 2018", "Jan 2010").replace(
         "Platform engineer with", "16+ years platform engineer with"

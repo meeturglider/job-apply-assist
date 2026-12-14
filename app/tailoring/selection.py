@@ -277,12 +277,20 @@ def tidy_skill_groups(
     return result
 
 
+MAX_SKILL_NAME_WORDS = 6
+
+
 def resume_skill_candidates(profile: CandidateProfile, job: JobDescription) -> list[str]:
     """Skills the generator may choose from: not stale, not titles, most job-relevant first."""
     weights = _job_weights(job)
     stale = stale_skills(profile)
     names = [
-        name for name in profile.skills if name not in stale and not looks_like_job_title(name)
+        name
+        for name in profile.skills
+        if name not in stale
+        and not looks_like_job_title(name)
+        # Evidence notes for whole requirement sentences are evidence, not skill names.
+        and len(name.split()) <= MAX_SKILL_NAME_WORDS
     ]
     return sorted(names, key=lambda name: (-weights.get(name, 0), name.casefold()))
 

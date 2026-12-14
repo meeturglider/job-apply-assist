@@ -68,7 +68,8 @@ def _allowed_skills(profile: CandidateProfile) -> set[str]:
     """
     allowed: set[str] = set()
     for name, evidence in profile.skills.items():
-        allowed.add(lexicon.normalize(name))
+        if len(name.split()) <= _MAX_LISTED_SKILL_WORDS:
+            allowed.add(lexicon.normalize(name))
         for item in evidence:
             listed = item.text.split(": ", 1)[-1].strip()
             if listed and len(listed.split()) <= _MAX_LISTED_SKILL_WORDS:

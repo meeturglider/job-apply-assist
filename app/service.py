@@ -830,7 +830,7 @@ class ApplicationService:
             self._update(
                 record,
                 stage="suggestions",
-                message="Refreshing profile suggestions...",
+                message="Checking which missing keywords your existing evidence supports...",
             )
             analysis = await enrich_profile_suggestions(job, noted_profile, analysis, self.llm)
             analysis = self._finalize_analysis(analysis, noted_profile)

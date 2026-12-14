@@ -149,6 +149,19 @@ def _find_contradiction(requirement: Requirement, profile: CandidateProfile) -> 
     return matches[:3]
 
 
+def _note_evidence(requirement: Requirement, profile: CandidateProfile) -> list[Evidence]:
+    """Accepted user notes the user attached to this exact requirement."""
+    from app.profile.notes import note_source
+
+    wanted = note_source(requirement.skill).casefold()
+    return [
+        item
+        for items in profile.skills.values()
+        for item in items
+        if item.origin == "user_note" and item.source.casefold() == wanted
+    ]
+
+
 def _find_direct(requirement: Requirement, profile: CandidateProfile) -> list[Evidence]:
     canonical = lexicon.canonicalize(requirement.skill)
     aliases = lexicon.aliases_for(canonical)
@@ -408,6 +421,16 @@ def _responsibility_requirements(job: JobDescription) -> list[Requirement]:
 
 def _responsibility_match(requirement: Requirement, profile: CandidateProfile) -> SkillMatch:
     dimension = requirement.dimension or classify_dimension(requirement.skill)
+    if noted := _note_evidence(requirement, profile):
+        return _match(
+            requirement,
+            status="matched",
+            evidence_class="direct",
+            evidence=noted[:3],
+            confidence=0.85,
+            note="Supported by your evidence note.",
+            category="Responsibility",
+        )
     requirement_tokens = tokens(requirement.skill)
     requirement_skills = {
         lexicon.canonicalize(canonical) for canonical, _ in lexicon.find(requirement.skill)
@@ -482,7 +505,10 @@ def match_requirements(job: JobDescription, profile: CandidateProfile) -> list[S
             continue
         seen.add(key)
         contradiction = _find_contradiction(requirement, profile)
+        noted = _note_evidence(requirement, profile)
         direct = _find_direct(requirement, profile)
+        if noted:
+            direct = [*noted, *(item for item in direct if item not in noted)][:5]
         if direct:
             matches.append(
                 _match(
