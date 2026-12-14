@@ -88,6 +88,7 @@ Senior Cloud Architect with 15+ years of experience across enterprise cloud arch
 * Jenkins
 * CloudBees Jenkins
 * Cloud Build
+* Secure Source Manager (SSM)
 * CI/CD Pipelines
 * Infrastructure Automation
 * Linux Administration
@@ -102,6 +103,8 @@ Senior Cloud Architect with 15+ years of experience across enterprise cloud arch
 * Business Requirements Documents (BRDs)
 * Technical Design (TD) documents
 * Solution approvals
+* Agile
+* Jira
 
 ---
 
@@ -114,16 +117,17 @@ Senior Cloud Architect with 15+ years of experience across enterprise cloud arch
 📅 Aug 2024 – Present | Hyderabad
 
 * Served as Senior Cloud Architect from August 2024 to March 2025; transitioned in April 2025 into AI solution architecture and engineering leadership responsibilities.
-* Lead the engineering pod, driving architecture and engineering delivery across Google-sponsored AI initiatives.
+* Lead the engineering pod, driving architecture and engineering delivery across Google-sponsored AI initiatives, while staying hands-on in solution design and building.
 * Served as cross-site delivery synergy lead for India, Romania and Israel for approximately six months, aligning teams and strengthening operational coordination and delivery hand-offs.
 * Own end-to-end AI solution architecture, including business problem understanding, solution strategy, LLM and technology selection, RAG and agentic workflow design, integrations, cloud infrastructure, security and scalability decisions.
+* Report to stakeholders across India, the United States and Europe, working across these regions to deliver AI solutions and tools.
 * Engage Google VMO business stakeholders who sponsor the initiatives; explain proposed solutions, prepare and submit Business Requirements Documents (BRDs) and Technical Design (TD) documents, and obtain approval before development.
-* Led architecture and engineering delivery of CORE, an AI-driven practical technical assessment platform used as a pre-onboarding quality gate; identified 26 of 124 interview-cleared candidates as unsuitable before project onboarding and reduced training duration from 8 weeks to 6 weeks (25%).
+* Took CORE, an AI-driven practical technical assessment platform, from idea to production: ideated it, designed its architecture and built the platform and its infrastructure myself, with CI/CD on Cloud Build, Secure Source Manager and Cloud Run. Used as a pre-onboarding quality gate, it identified 26 of 124 interview-cleared candidates as unsuitable before project onboarding and reduced training duration from 8 weeks to 6 weeks (25%).
 * Architecting CaaS (Cloud Assist as a Service), a portfolio of specialized agents for Google Cloud support; proved the end-to-end PoC loop from telemetry anomaly to human-approved, sandboxed remediation, and the initiative is approved for development.
 * Guide initiatives from business opportunity identification and solution design through proof of concept and delivery, distinguishing production deployments from PoCs.
 * Additional initiatives in PoC stage: E360 (Elevate 360), Digital SME and AI Technical Interviewer.
 
-Technologies: Google Cloud, Vertex AI, Gemini, Google ADK, Agent Builder, RAG, FastAPI, Python, BigQuery, PostgreSQL, Angular, Docker, Cloud Run, Terraform
+Technologies: Google Cloud, Vertex AI, Gemini, Google ADK, Agent Builder, RAG, FastAPI, Python, BigQuery, PostgreSQL, Angular, Docker, Cloud Run, Cloud Build, Secure Source Manager, Terraform
 
 ## Google Operations Center (Alphabet)
 
@@ -151,8 +155,9 @@ Technologies: Google Cloud, Support Operations, SLA, CES, TTM, Escalation Manage
 * Designed GCP-based Dev and Staging environments.
 * Implemented Terraform and Ansible automation workflows.
 * Configured Envoy and Consul-based infrastructure for service discovery and routing.
+* Worked in Agile delivery with month-long sprints run in Jira (Atlassian), including sprint planning, sprint reviews and post-deployment calls.
 
-Technologies: Docker, Terraform, Ansible, Jenkins, CloudBees Jenkins, Google Cloud, Envoy, Consul, Linux, JavaScript
+Technologies: Docker, Terraform, Ansible, Jenkins, CloudBees Jenkins, Google Cloud, Envoy, Consul, Linux, JavaScript, Jira
 
 ## SecureKloud (8K Miles)
 
@@ -228,7 +233,8 @@ Status: Production
 Period: 2025 – Present
 Context: Cognizant Technology Solutions
 
-* Led architecture and engineering delivery of a practical technical assessment platform that evaluates candidates in live technical environments and introduces a pre-onboarding quality gate.
+* Ideated, architected and built the platform and its infrastructure end to end: a practical technical assessment platform that evaluates candidates in live technical environments and introduces a pre-onboarding quality gate.
+* Set up its CI/CD with Cloud Build, Secure Source Manager and Cloud Run, and run it in production.
 * CORE identified 26 of 124 interview-cleared candidates as unsuitable before project onboarding.
 * Reduced training from 8 weeks to 6 weeks (25%) and improved technical delivery quality.
 * Assesses candidates on live Linux, Python, Go and Java environments, each in a disposable, egress-restricted, time-limited Docker sandbox per session.
@@ -245,6 +251,8 @@ Context: Cognizant Technology Solutions
 * PostgreSQL
 * Docker
 * Terraform
+* Cloud Build
+* Secure Source Manager
 * Linux
 
 ## E360 (Elevate 360) — LLM Performance Intelligence Platform
